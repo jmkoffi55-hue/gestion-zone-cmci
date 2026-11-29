@@ -1,0 +1,14 @@
+SUIVI DE ZONE CMCI – PACK DE PREPARATION
+
+Contenu : index.html (V17 adaptée), manifest.webmanifest, sw.js, icônes SVG.
+
+IMPORTANT :
+- Le fichier V17 original n’a pas été modifié.
+- Le client utilise uniquement la clé publique Supabase publishable. Aucune clé secrète/service_role n’est incluse.
+- L’application conserve les données locales dans le navigateur et tente de synchroniser les enregistrements avec Supabase.
+- La synchronisation complète doit être validée avec un compte de test et des tests de création/modification/suppression avant diffusion à tous les utilisateurs.
+- La copie locale existante est sauvegardée dans localStorage sous la clé suivi_zone_migration_backup_v17 avant le remplacement par les données centrales.
+- La suppression distante des enregistrements supprimés localement n’est pas encore automatisée dans cette version.
+- La disponibilité hors ligne concerne l’interface et les données déjà chargées ; une première connexion internet est requise pour s’authentifier et charger la base.
+
+Déploiement GitHub Pages : téléverser le contenu de ce dossier à la racine du dépôt gestion-zone-cmci.
