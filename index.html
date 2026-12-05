@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Suivi de Zone — Version 24 · Zone spirituelle d'Attiékoi</title>
+<title>Suivi de Zone — Version 25 · Espace communautaire</title>
 <style>
 /* ==========================================================================
    SUIVI DE ZONE — Design inspiré de « Dossier de Brisement des Liens »
@@ -725,6 +725,31 @@ body.dark #prayerViewContent *{color:#111}
     <div class="card"><h2>🎂 Anniversaires</h2><div id="communityBirthdays"><p class="text-small text-muted">Chargement des anniversaires…</p></div><p class="text-small text-muted">Seules les dates autorisées à l’affichage communautaire seront publiées.</p></div>
     <div class="card"><h2>📚 Enseignements et ressources</h2><div id="communityResources"><p class="text-small text-muted">Chargement des ressources…</p></div></div>
     <div class="card"><button class="btn secondary" onclick="renderCommunity()">↻ Actualiser l’espace communautaire</button></div>
+    <div class="card adm-only" id="communityAdminPanel" hidden>
+      <h2>🛠️ Publication des contenus communautaires</h2>
+      <p class="text-small text-muted">Espace réservé à l’administrateur. Les contenus publiés deviennent visibles aux membres dont le compte est validé.</p>
+      <h3>Publier une annonce</h3>
+      <label for="caTitle">Titre de l’annonce</label><input id="caTitle" maxlength="180" placeholder="Ex. Programme de la semaine">
+      <label for="caBody">Contenu</label><textarea id="caBody" rows="4" placeholder="Rédigez l’annonce…"></textarea>
+      <div class="check-row"><input type="checkbox" id="caPublish" checked><label for="caPublish">Publier immédiatement</label></div>
+      <button class="btn" id="btnSaveCommunityAnnouncement">Enregistrer l’annonce</button>
+      <hr>
+      <h3>Publier un enseignement ou une ressource</h3>
+      <label for="crTitle">Titre de la ressource</label><input id="crTitle" maxlength="180" placeholder="Titre du cours ou de la vidéo">
+      <label for="crDescription">Description</label><textarea id="crDescription" rows="3" placeholder="Résumé de l’enseignement"></textarea>
+      <div class="row"><div><label for="crType">Type de ressource</label><select id="crType"><option value="pdf">Document PDF (lien)</option><option value="youtube">Vidéo YouTube</option></select></div><div><label for="crCategory">Catégorie</label><select id="crCategory"><option>Fondements de la foi chrétienne</option><option>Vie de disciple</option><option>Évangélisation et faiseurs de disciples</option><option>Prière et jeûne</option><option>Famille et mariage</option><option>Formation des dirigeants</option><option>Enseignements pour les enfants</option><option>Formations des départements</option><option>Autres enseignements</option></select></div></div>
+      <label for="crUrl">Lien du PDF ou de la vidéo YouTube</label><input id="crUrl" type="url" placeholder="https://…">
+      <div class="check-row"><input type="checkbox" id="crPublish" checked><label for="crPublish">Publier immédiatement</label></div>
+      <button class="btn" id="btnSaveTeachingResource">Enregistrer la ressource</button>
+      <hr>
+      <h3>Publier un compte rendu pour les membres</h3>
+      <label for="cpTitle">Titre du compte rendu</label><input id="cpTitle" maxlength="180" placeholder="Ex. Compte rendu du culte dominical">
+      <label for="cpSummary">Résumé public</label><textarea id="cpSummary" rows="3" placeholder="Résumé destiné aux membres"></textarea>
+      <div class="row"><div><label for="cpDate">Date du compte rendu</label><input id="cpDate" type="date"></div><div><label for="cpUrl">Lien du document PDF (facultatif)</label><input id="cpUrl" type="url" placeholder="https://…"></div></div>
+      <div class="check-row"><input type="checkbox" id="cpPublish" checked><label for="cpPublish">Publier immédiatement</label></div>
+      <button class="btn" id="btnSaveCommunityReport">Publier le compte rendu</button>
+      <p id="communityAdminStatus" class="text-small text-muted" aria-live="polite"></p>
+    </div>
   </section>
 
   <!-- ===================== STATISTIQUES ===================== -->
@@ -1360,7 +1385,7 @@ body.dark #prayerViewContent *{color:#111}
 <!-- ===================== FOOTER ===================== -->
 <footer>
   <div id="footerZoneName" style="font-weight:bold;margin-bottom:4px;">Zone spirituelle d’Attiékoi</div>
-  Version 24 · Application conçue par frère Koffi Jean Marc · Disciple d'Ettien Antoine Edja · 07 47 28 46 94
+  Version 25 · Application conçue par frère Koffi Jean Marc · Disciple d'Ettien Antoine Edja · 07 47 28 46 94
 </footer>
 </main>
 <section id="zoneReportPrint" hidden></section>
@@ -1612,7 +1637,8 @@ async function initRoles(){
   if(rc==='none'){if(new URLSearchParams(location.search).get('asm')||!confirm('Avez-vous déjà un compte ?\nOK = me connecter\nAnnuler = créer mon compte'))openRegister();else openCloudSync();}
   else if(rc==='pending')alert('Votre inscription est en attente de validation par le responsable de votre assemblée.');
   else if(rc==='rejected')alert('Votre inscription n’a pas été acceptée. Contactez le responsable de votre assemblée.');
-  else if(rc==='member')toast('Bienvenue. L’espace membre sera bientôt disponible.',5000);
+  else if(rc==='member')toast('Bienvenue dans votre espace membre.',3500);
+  bindCommunityAdmin();
 }
 /* ---------- Structure : récupération des assemblées depuis Supabase ---------- */
 async function cloudPullStructure(c){
@@ -2282,6 +2308,40 @@ async function renderCommunity(){
     const msg=String(e.message||e).includes('does not exist')?'Les espaces communautaires sont prêts dans l’application. Il reste à créer leurs tables dans Supabase avec le script SQL V24.':('Chargement impossible : '+(e.message||e));
     ids.forEach(id=>{if($$(id))$$(id).innerHTML='<p class="text-small text-muted">'+esc(msg)+'</p>';});
   }
+}
+
+async function saveCommunityAnnouncement(){
+  if(roleCode()!=='admin')return alert('Publication réservée à l’administrateur.');
+  const title=$$('caTitle').value.trim(),body=$$('caBody').value.trim();
+  if(!title||!body)return alert('Renseignez le titre et le contenu de l’annonce.');
+  const status=$$('communityAdminStatus');if(status)status.textContent='Enregistrement…';
+  const {error}=await cloud().from('community_announcements').insert({title,body,published:$$('caPublish').checked,published_at:new Date().toISOString(),scope_label:'Zone spirituelle d’Attiékoi'});
+  if(error){if(status)status.textContent='Erreur : '+error.message;return alert('Impossible d’enregistrer : '+error.message);}
+  $$('caTitle').value='';$$('caBody').value='';if(status)status.textContent='Annonce enregistrée.';toast('Annonce enregistrée.');await renderCommunity();
+}
+async function saveTeachingResource(){
+  if(roleCode()!=='admin')return alert('Publication réservée à l’administrateur.');
+  const title=$$('crTitle').value.trim(),url=$$('crUrl').value.trim(),type=$$('crType').value;
+  if(!title||!url)return alert('Renseignez le titre et le lien de la ressource.');
+  try{const u=new URL(url);if(!['https:','http:'].includes(u.protocol))throw new Error('Lien non valide');if(type==='youtube'&&!/(youtube\.com|youtu\.be)$/i.test(u.hostname))throw new Error('Utilisez un lien YouTube valide.');}catch(e){return alert(e.message||'Lien invalide.');}
+  const status=$$('communityAdminStatus');if(status)status.textContent='Enregistrement…';
+  const {error}=await cloud().from('teaching_resources').insert({title,description:$$('crDescription').value.trim()||null,resource_type:type,url,category:$$('crCategory').value,published:$$('crPublish').checked,published_at:new Date().toISOString()});
+  if(error){if(status)status.textContent='Erreur : '+error.message;return alert('Impossible d’enregistrer : '+error.message);}
+  ['crTitle','crDescription','crUrl'].forEach(id=>{if($$(id))$$(id).value='';});if(status)status.textContent='Ressource enregistrée.';toast('Ressource enregistrée.');await renderCommunity();
+}
+async function saveCommunityReport(){
+  if(roleCode()!=='admin')return alert('Publication réservée à l’administrateur.');
+  const title=$$('cpTitle').value.trim(),date=$$('cpDate').value;
+  if(!title||!date)return alert('Renseignez le titre et la date du compte rendu.');
+  const url=$$('cpUrl').value.trim();if(url){try{const u=new URL(url);if(!['https:','http:'].includes(u.protocol))throw new Error();}catch(e){return alert('Le lien du document n’est pas valide.');}}
+  const status=$$('communityAdminStatus');if(status)status.textContent='Enregistrement…';
+  const {error}=await cloud().from('community_reports').insert({title,summary:$$('cpSummary').value.trim()||null,report_date:date,document_url:url||null,published:$$('cpPublish').checked,scope_label:'Zone spirituelle d’Attiékoi'});
+  if(error){if(status)status.textContent='Erreur : '+error.message;return alert('Impossible d’enregistrer : '+error.message);}
+  ['cpTitle','cpSummary','cpDate','cpUrl'].forEach(id=>{if($$(id))$$(id).value='';});if(status)status.textContent='Compte rendu enregistré.';toast('Compte rendu enregistré.');await renderCommunity();
+}
+function bindCommunityAdmin(){
+  const bind=(id,fn)=>{const el=$$(id);if(el)el.onclick=fn;};
+  bind('btnSaveCommunityAnnouncement',saveCommunityAnnouncement);bind('btnSaveTeachingResource',saveTeachingResource);bind('btnSaveCommunityReport',saveCommunityReport);
 }
 
 function renderRencontres(){
