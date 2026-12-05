@@ -737,8 +737,8 @@ body.dark #prayerViewContent *{color:#111}
       <h3>Publier un enseignement ou une ressource</h3>
       <label for="crTitle">Titre de la ressource</label><input id="crTitle" maxlength="180" placeholder="Titre du cours ou de la vidéo">
       <label for="crDescription">Description</label><textarea id="crDescription" rows="3" placeholder="Résumé de l’enseignement"></textarea>
-      <div class="row"><div><label for="crType">Type de ressource</label><select id="crType"><option value="pdf">Document PDF (lien)</option><option value="youtube">Vidéo YouTube</option></select></div><div><label for="crCategory">Catégorie</label><select id="crCategory"><option>Fondements de la foi chrétienne</option><option>Vie de disciple</option><option>Évangélisation et faiseurs de disciples</option><option>Prière et jeûne</option><option>Famille et mariage</option><option>Formation des dirigeants</option><option>Enseignements pour les enfants</option><option>Formations des départements</option><option>Autres enseignements</option></select></div></div>
-      <label for="crUrl">Lien du PDF ou de la vidéo YouTube</label><input id="crUrl" type="url" placeholder="https://…">
+      <div class="row"><div><label for="crType">Type de ressource</label><select id="crType"><option value="pdf">Document PDF à téléverser</option><option value="youtube">Vidéo YouTube</option></select></div><div><label for="crCategory">Catégorie</label><select id="crCategory"><option>Fondements de la foi chrétienne</option><option>Vie de disciple</option><option>Évangélisation et faiseurs de disciples</option><option>Prière et jeûne</option><option>Famille et mariage</option><option>Formation des dirigeants</option><option>Enseignements pour les enfants</option><option>Formations des départements</option><option>Autres enseignements</option></select></div></div>
+      <div id="crPdfUploadBox"><label for="crPdfFile">Fichier PDF (20 Mo maximum)</label><input id="crPdfFile" type="file" accept="application/pdf,.pdf"><p class="text-small text-muted">Le fichier sera stocké de manière sécurisée dans Supabase.</p></div><div id="crYoutubeUrlBox" hidden><label for="crUrl">Lien de la vidéo YouTube</label><input id="crUrl" type="url" placeholder="https://www.youtube.com/…"></div>
       <div class="check-row"><input type="checkbox" id="crPublish" checked><label for="crPublish">Publier immédiatement</label></div>
       <button class="btn" id="btnSaveTeachingResource">Enregistrer la ressource</button>
       <hr>
@@ -2312,7 +2312,16 @@ async function renderCommunity(){
     const now=new Date();now.setHours(0,0,0,0);
     const bdays=(birth.data||[]).map(x=>{let when=new Date(now.getFullYear(),(+x.birth_month||1)-1,+x.birth_day||1);if(when<now)when=new Date(now.getFullYear()+1,(+x.birth_month||1)-1,+x.birth_day||1);return {...x,when};}).sort((a,b)=>a.when-b.when).slice(0,20);
     $$('communityBirthdays').innerHTML=bdays.map(x=>card(x.display_name,'',[x.when.toLocaleDateString('fr-FR',{day:'2-digit',month:'long'}),x.assembly_name].filter(Boolean).join(' · '))).join('')||'<p>Aucun anniversaire communiqué prochainement.</p>';
-    $$('communityResources').innerHTML=(res.data||[]).map(x=>card(x.title,x.description,[x.category,x.resource_type==='youtube'?'Vidéo':'Document',x.published_at?fmtDate(String(x.published_at).slice(0,10)):'' ].filter(Boolean).join(' · '),x.url)).join('')||'<p>Aucun enseignement publié pour le moment.</p>';
+    const resourceCards=await Promise.all((res.data||[]).map(async x=>{
+      let link=x.url||'';
+      if(x.resource_type==='pdf'&&String(link).startsWith('storage:')){
+        const path=String(link).slice(8);
+        const signed=await c.storage.from('community-teachings').createSignedUrl(path,900);
+        link=signed.error?'':(signed.data?.signedUrl||'');
+      }
+      return card(x.title,x.description,[x.category,x.resource_type==='youtube'?'Vidéo YouTube':'Document PDF',x.published_at?fmtDate(String(x.published_at).slice(0,10)):'' ].filter(Boolean).join(' · '),link);
+    }));
+    $$('communityResources').innerHTML=resourceCards.join('')||'<p>Aucun enseignement publié pour le moment.</p>';
   }catch(e){
     const msg=String(e.message||e).includes('does not exist')?'Les espaces communautaires sont prêts dans l’application. Il reste à créer leurs tables dans Supabase avec le script SQL V24.':('Chargement impossible : '+(e.message||e));
     ids.forEach(id=>{if($$(id))$$(id).innerHTML='<p class="text-small text-muted">'+esc(msg)+'</p>';});
@@ -2330,14 +2339,50 @@ async function saveCommunityAnnouncement(){
 }
 async function saveTeachingResource(){
   if(roleCode()!=='admin')return alert('Publication réservée à l’administrateur.');
-  const title=$$('crTitle').value.trim(),url=$$('crUrl').value.trim(),type=$$('crType').value;
-  if(!title||!url)return alert('Renseignez le titre et le lien de la ressource.');
-  try{const u=new URL(url);if(!['https:','http:'].includes(u.protocol))throw new Error('Lien non valide');if(type==='youtube'&&!/(youtube\.com|youtu\.be)$/i.test(u.hostname))throw new Error('Utilisez un lien YouTube valide.');}catch(e){return alert(e.message||'Lien invalide.');}
-  const status=$$('communityAdminStatus');if(status)status.textContent='Enregistrement…';
-  const {error}=await cloud().from('teaching_resources').insert({title,description:$$('crDescription').value.trim()||null,resource_type:type,url,category:$$('crCategory').value,published:$$('crPublish').checked,published_at:new Date().toISOString()});
-  if(error){if(status)status.textContent='Erreur : '+error.message;return alert('Impossible d’enregistrer : '+error.message);}
-  ['crTitle','crDescription','crUrl'].forEach(id=>{if($$(id))$$(id).value='';});if(status)status.textContent='Ressource enregistrée.';toast('Ressource enregistrée.');await renderCommunity();
+  const title=$$('crTitle').value.trim(),type=$$('crType').value;
+  const file=$$('crPdfFile')?.files?.[0]||null;
+  const youtubeUrl=$$('crUrl').value.trim();
+  if(!title)return alert('Renseignez le titre de la ressource.');
+  if(type==='pdf'&&!file)return alert('Sélectionnez le fichier PDF à publier.');
+  if(type==='youtube'){
+    if(!youtubeUrl)return alert('Renseignez le lien YouTube.');
+    try{const u=new URL(youtubeUrl);if(!['https:','http:'].includes(u.protocol)||!/(^|\.)((youtube\.com)|(youtu\.be))$/i.test(u.hostname))throw new Error('Utilisez un lien YouTube valide.');}
+    catch(e){return alert(e.message||'Lien YouTube invalide.');}
+  }
+  if(file){
+    const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);
+    if(!isPdf)return alert('Seuls les fichiers PDF sont acceptés.');
+    if(file.size>20*1024*1024)return alert('Le fichier dépasse la limite de 20 Mo.');
+  }
+  const status=$$('communityAdminStatus');if(status)status.textContent='Préparation de la publication…';
+  const c=cloud();let storedPath=null;let resourceUrl=youtubeUrl;
+  try{
+    if(type==='pdf'){
+      const safeName=(file.name||'enseignement.pdf').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').replace(/^-+|-+$/g,'');
+      storedPath=`${Date.now()}-${crypto.randomUUID()}-${safeName||'enseignement.pdf'}`;
+      if(status)status.textContent='Téléversement du PDF…';
+      const up=await c.storage.from('community-teachings').upload(storedPath,file,{contentType:'application/pdf',upsert:false});
+      if(up.error)throw up.error;
+      resourceUrl='storage:'+storedPath;
+    }
+    if(status)status.textContent='Enregistrement de la ressource…';
+    const {error}=await c.from('teaching_resources').insert({title,description:$$('crDescription').value.trim()||null,resource_type:type,url:resourceUrl,category:$$('crCategory').value,published:$$('crPublish').checked,published_at:new Date().toISOString()});
+    if(error)throw error;
+    ['crTitle','crDescription','crUrl'].forEach(id=>{if($$(id))$$(id).value='';});
+    if($$('crPdfFile'))$$('crPdfFile').value='';
+    if(status)status.textContent='Ressource enregistrée.';toast('Ressource enregistrée.');await renderCommunity();
+  }catch(e){
+    if(storedPath){try{await c.storage.from('community-teachings').remove([storedPath]);}catch(_){}}
+    if(status)status.textContent='Erreur : '+(e.message||e);
+    alert('Impossible de publier la ressource : '+(e.message||e));
+  }
 }
+function toggleCommunityResourceType(){
+  const type=$$('crType')?.value||'pdf';
+  if($$('crPdfUploadBox'))$$('crPdfUploadBox').hidden=type!=='pdf';
+  if($$('crYoutubeUrlBox'))$$('crYoutubeUrlBox').hidden=type!=='youtube';
+}
+
 async function saveCommunityReport(){
   if(roleCode()!=='admin')return alert('Publication réservée à l’administrateur.');
   const title=$$('cpTitle').value.trim(),date=$$('cpDate').value;
@@ -2350,7 +2395,7 @@ async function saveCommunityReport(){
 }
 function bindCommunityAdmin(){
   const bind=(id,fn)=>{const el=$$(id);if(el)el.onclick=fn;};
-  bind('btnSaveCommunityAnnouncement',saveCommunityAnnouncement);bind('btnSaveTeachingResource',saveTeachingResource);bind('btnSaveCommunityReport',saveCommunityReport);bind('btnSaveCommunityBirthday',saveCommunityBirthday);
+  bind('btnSaveCommunityAnnouncement',saveCommunityAnnouncement);bind('btnSaveTeachingResource',saveTeachingResource);if($$('crType'))$$('crType').addEventListener('change',toggleCommunityResourceType);toggleCommunityResourceType();bind('btnSaveCommunityReport',saveCommunityReport);bind('btnSaveCommunityBirthday',saveCommunityBirthday);
 }
 async function saveCommunityBirthday(){
   if(roleCode()!=='admin')return alert('Gestion réservée à l’administrateur.');
