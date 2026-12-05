@@ -770,6 +770,20 @@ body.dark #prayerViewContent *{color:#111}
     </div>
   </section>
 
+  <!-- ===================== DEPARTEMENT DES ENFANTS ===================== -->
+  <section id="tab-children" hidden>
+    <div class="home-hero"><div class="crest">CMCI CÔTE D’IVOIRE · DÉPARTEMENT DES ENFANTS</div><h2>Suivi des enfants</h2><p>Enregistrement, effectifs et présences</p></div>
+    <div class="card"><div class="row"><div><label for="chFilterAssembly">Assemblée</label><select id="chFilterAssembly"><option value="">Toutes les assemblées autorisées</option></select></div><div><label for="chFilterStatus">Statut</label><select id="chFilterStatus"><option value="active">Actifs</option><option value="all">Tous</option><option value="inactive">Sortis</option></select></div></div><div id="childrenStats" class="stats-grid"></div></div>
+    <div class="card"><h3>Enregistrer un enfant</h3><input id="chId" type="hidden"><label for="chName">Nom et prénoms</label><input id="chName" maxlength="160" placeholder="Nom complet de l’enfant"><div class="row"><div><label for="chBirth">Date de naissance</label><input id="chBirth" type="date"></div><div><label for="chSex">Sexe</label><select id="chSex"><option value="">Non précisé</option><option>Fille</option><option>Garçon</option></select></div></div><div class="row"><div><label for="chCategory">Catégorie</label><select id="chCategory"><option>Bébés</option><option>Tout-petits</option><option>Enfants</option><option>Adolescents</option></select></div><div><label for="chAssembly">Assemblée</label><select id="chAssembly"><option value="">Choisir l’assemblée</option></select></div></div><label for="chGuardian">Parent / tuteur (facultatif)</label><input id="chGuardian" maxlength="160" placeholder="Nom du parent ou tuteur"><label for="chPhone">Téléphone du parent (facultatif)</label><input id="chPhone" inputmode="tel" maxlength="40"><label for="chNotes">Observations (facultatif)</label><textarea id="chNotes" rows="2"></textarea><div class="row"><button class="btn" id="btnSaveChild">Enregistrer l’enfant</button><button class="btn secondary" id="btnResetChild" type="button">Nouveau</button></div><p id="childrenStatus" class="text-small text-muted" aria-live="polite"></p></div>
+    <div class="card"><h3>Effectif et suivi des présences</h3><p class="text-small text-muted">Choisissez une date, puis marquez les enfants présents ou absents. Les données sont conservées séparément des membres adultes.</p><label for="chAttendanceDate">Date de la rencontre</label><input id="chAttendanceDate" type="date"><div id="childrenList"></div></div>
+  </section>
+
+  <!-- ===================== BILAN CONSOLIDE ===================== -->
+  <section id="tab-bilan" hidden>
+    <div class="home-hero"><div class="crest">CMCI CÔTE D’IVOIRE · ZONE SPIRITUELLE D’ATTIÉKOI</div><h2>Bilan consolidé</h2><p>Indicateurs de suivi et rapport imprimable</p></div>
+    <div class="card"><div class="row"><div><label for="bilanDate">Date du bilan</label><input id="bilanDate" type="date"></div><div><label for="bilanScope">Périmètre</label><select id="bilanScope"><option value="zone">Zone spirituelle</option><option value="subcenter">Sous-centre</option><option value="sector">Secteur</option><option value="assembly">Assemblée</option></select></div></div><button class="btn" id="btnRefreshBilan">Actualiser les indicateurs</button> <button class="btn secondary" id="btnPrintBilan">Imprimer le rapport</button><div id="bilanContent"></div></div>
+  </section>
+
   <!-- ===================== STATISTIQUES ===================== -->
   <section id="tab-stats" hidden>
     <div class="home-hero">
@@ -1633,7 +1647,7 @@ function canEditModule(m){const p=currentProfile();if(!p)return false;if(p.role=
 function can(w){const p=currentProfile();if(!p)return false;if(p.role==='admin')return true;return w==='gifts'?p.post===2:(w==='giftsView'?[1,2].includes(p.post):false);}
 const TABLE_MODULE={members:'members',souls:'souls',baptemes:'bapteme',reports:'reports',acts:'activities',prayers:'prayers',prayerHours:'prayers',fin:'finance',dimes:'finance',gifts:'dons',giftTotals:'dons'};
 function canWriteKey(k){return canEditModule(TABLE_MODULE[k]||'structure');}
-function tabAllowed(t){const r=roleCode();if(r==='admin'||t==='home')return true;if(t==='community')return ['member','leader'].includes(r);if(r!=='leader')return false;if(t==='inscr')return canValidate();if(t==='dons')return can('giftsView');if(t==='transfer')return false;if(t==='structure')return canEditModule('structure');return true;}
+function tabAllowed(t){const r=roleCode(),p=currentProfile();if(r==='admin'||t==='home')return true;if(t==='community')return ['member','leader'].includes(r);if(t==='children')return r==='leader'&&p.post===4;if(t==='bilan')return r==='leader'||r==='admin';if(r!=='leader')return false;if(t==='inscr')return canValidate();if(t==='dons')return can('giftsView');if(t==='transfer')return false;if(t==='structure')return canEditModule('structure');return true;}
 function visibleTabs(){return TABS.filter(t=>tabAllowed(t[0]));}
 let _locks=false;
 function applySaveLocks(){if(_locks)return;_locks=true;
@@ -1656,7 +1670,7 @@ async function initRoles(){
   else if(rc==='pending')alert('Votre inscription est en attente de validation par le responsable de votre assemblée.');
   else if(rc==='rejected')alert('Votre inscription n’a pas été acceptée. Contactez le responsable de votre assemblée.');
   else if(rc==='member')toast('Bienvenue dans votre espace membre.',3500);
-  bindCommunityAdmin();
+  bindCommunityAdmin();bindChildren();if($$('btnRefreshBilan'))$$('btnRefreshBilan').onclick=renderConsolidatedDashboard;if($$('btnPrintBilan'))$$('btnPrintBilan').onclick=printConsolidatedReport;
 }
 /* ---------- Structure : récupération des assemblées depuis Supabase ---------- */
 async function cloudPullStructure(c){
@@ -2203,6 +2217,8 @@ const memberOptions = v => [...db.members]
 const TABS = [
   ['home','🏠','Accueil et tableau de bord'],
   ['community','🌐','Espace communautaire'],
+  ['children','🧒','Département des enfants'],
+  ['bilan','📈','Bilan consolidé'],
   ['members','👥','Membres / disciples'],
   ['rencontres','📅','Rencontres et comptes rendus'],
   ['souls','💚','Évangélisation et suivi des âmes'],
@@ -2216,7 +2232,7 @@ const TABS = [
 ];
 
 const TAB_SUB = {
-  community:'Annonces, comptes rendus, anniversaires et enseignements', stats:'Indicateurs et bilan par assemblée', disciples:'Fiches de disciples et recherche',
+  community:'Annonces, comptes rendus, anniversaires et enseignements', children:'Fiches, effectifs et présences des enfants', bilan:'Effectifs et indicateurs consolidés', stats:'Indicateurs et bilan par assemblée', disciples:'Fiches de disciples et recherche',
   rencontres:'Cultes, adorations, prières et activités', jeune:'Intentions et suivi du jeûne',
   members:'Liste filtrable des membres et suivi des absences',
   'members-list':'Liste filtrable des membres',
@@ -2260,6 +2276,8 @@ function go(tab, fromHistory=false){
   const renderers = {
     home: renderHome,
     community: renderCommunity,
+    children: renderChildren,
+    bilan: renderConsolidatedDashboard,
     stats: renderHome,
     disciples: renderDisciples,
     rencontres: renderRencontres,
@@ -2299,6 +2317,56 @@ function goBackGlobal(){
   if (state.tab !== 'home') { go('home', true); return; }
   toast('Vous êtes déjà à l’accueil.');
 }
+
+/* ---------- Département des enfants V29 ---------- */
+let childrenCache=[];
+function childCanManage(){const p=currentProfile();return !!p&&(p.role==='admin'||(p.role==='leader'&&Number(p.post)===4));}
+function childDateToday(){const x=$$('chAttendanceDate');if(x&&!x.value)x.value=new Date().toISOString().slice(0,10);}
+async function loadChildAssemblies(){
+ const c=cloud(),{data,error}=await c.from('assemblies').select('id,name').order('name');if(error)throw error;
+ const p=currentProfile();let rows=data||[];
+ if(p?.role!=='admin'&&p?.level==='assembly'){const aid=p.unitId||p.assemblyId;rows=rows.filter(a=>a.id===aid);}
+ for(const id of ['chAssembly','chFilterAssembly']){const el=$$(id);if(!el)continue;const keep=el.value;el.innerHTML=(id==='chAssembly'?'<option value="">Choisir l’assemblée</option>':'<option value="">Toutes les assemblées autorisées</option>')+rows.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');if(keep)el.value=keep;}
+}
+async function renderChildren(){
+ if(!childCanManage())return;
+ try{await loadChildAssemblies();childDateToday();const c=cloud(),p=currentProfile();let q=c.from('children_records').select('*').order('full_name');
+ const asm=$$('chFilterAssembly')?.value;if(asm)q=q.eq('assembly_id',asm);else if(p?.level==='assembly'&&p.unitId)q=q.eq('assembly_id',p.unitId);
+ const st=$$('chFilterStatus')?.value||'active';if(st!=='all')q=q.eq('status',st);
+ const {data,error}=await q.limit(2000);if(error)throw error;childrenCache=data||[];
+ const active=childrenCache.filter(x=>x.status==='active').length;$$('childrenStats').innerHTML=`<div class="stat"><b>${active}</b><span>Enfants actifs</span></div><div class="stat"><b>${childrenCache.filter(x=>x.category==='Bébés').length}</b><span>Bébés</span></div><div class="stat"><b>${childrenCache.filter(x=>x.category==='Tout-petits').length}</b><span>Tout-petits</span></div><div class="stat"><b>${childrenCache.filter(x=>['Enfants','Adolescents'].includes(x.category)).length}</b><span>Enfants et adolescents</span></div>`;
+ const date=$$('chAttendanceDate').value;const {data:att,error:ae}=await c.from('children_attendance').select('child_id,status').eq('meeting_date',date);if(ae)throw ae;const amap=new Map((att||[]).map(x=>[x.child_id,x.status]));
+ $$('childrenList').innerHTML=childrenCache.map(x=>`<div class="list-item"><div class="row" style="align-items:center;justify-content:space-between"><div><b>${esc(x.full_name)}</b><div class="meta">${esc(x.category)} · ${esc(x.assembly_name||'Assemblée')} · ${x.birth_date?fmtDate(x.birth_date):'Date de naissance non précisée'}</div></div><div class="row"><button class="btn sm secondary" onclick="setChildAttendance('${x.id}','present')">Présent</button><button class="btn sm secondary" onclick="setChildAttendance('${x.id}','absent')">Absent</button><button class="btn sm ghost" onclick="editChild('${x.id}')">Modifier</button><button class="btn sm danger" onclick="deactivateChild('${x.id}')">Sortir</button></div></div><div class="meta">Présence du ${fmtDate(date)} : ${amap.has(x.id)?(amap.get(x.id)==='present'?'Présent':'Absent'):'Non renseignée'} · Parent : ${esc(x.guardian_name||'—')} · ${esc(x.guardian_phone||'')}</div></div>`).join('')||'<p>Aucun enfant correspondant à ce filtre.</p>';
+ }catch(e){$$('childrenList').innerHTML='<p class="text-small">Chargement impossible : '+esc(e.message||e)+'. Vérifiez le script SQL V29.</p>';}
+}
+async function saveChild(){
+ if(!childCanManage())return alert('Saisie réservée au responsable des enfants ou à l’administrateur.');
+ const id=$$('chId').value,name=$$('chName').value.trim(),assembly=$$('chAssembly').value;if(!name||!assembly)return alert('Indiquez le nom de l’enfant et son assemblée.');
+ const {data:as}=await cloud().from('assemblies').select('name').eq('id',assembly).maybeSingle();
+ const row={full_name:name,birth_date:$$('chBirth').value||null,sex:$$('chSex').value||null,category:$$('chCategory').value,assembly_id:assembly,assembly_name:as?.name||null,guardian_name:$$('chGuardian').value.trim()||null,guardian_phone:$$('chPhone').value.trim()||null,notes:$$('chNotes').value.trim()||null,status:'active'};
+ const result=id?await cloud().from('children_records').update(row).eq('id',id):await cloud().from('children_records').insert(row);
+ if(result.error)return alert('Enregistrement impossible : '+result.error.message);resetChild();toast('Fiche enfant enregistrée.');await renderChildren();
+}
+function resetChild(){['chId','chName','chBirth','chGuardian','chPhone','chNotes'].forEach(id=>{if($$(id))$$(id).value='';});if($$('chSex'))$$('chSex').value='';if($$('chCategory'))$$('chCategory').value='Bébés';}
+function editChild(id){const x=childrenCache.find(a=>a.id===id);if(!x)return;$$('chId').value=x.id;$$('chName').value=x.full_name||'';$$('chBirth').value=x.birth_date||'';$$('chSex').value=x.sex||'';$$('chCategory').value=x.category||'Enfants';$$('chAssembly').value=x.assembly_id||'';$$('chGuardian').value=x.guardian_name||'';$$('chPhone').value=x.guardian_phone||'';$$('chNotes').value=x.notes||'';scrollTo(0,0);}
+async function setChildAttendance(id,status){if(!childCanManage())return;const date=$$('chAttendanceDate').value;if(!date)return alert('Choisissez la date de la rencontre.');const {error}=await cloud().from('children_attendance').upsert({child_id:id,meeting_date:date,status,recorded_by:(await cloud().auth.getUser()).data.user?.id},{onConflict:'child_id,meeting_date'});if(error)return alert('Présence non enregistrée : '+error.message);await renderChildren();}
+async function deactivateChild(id){if(!childCanManage()||!confirm('Marquer cet enfant comme sorti du suivi ? La fiche sera conservée.'))return;const {error}=await cloud().from('children_records').update({status:'inactive'}).eq('id',id);if(error)return alert(error.message);await renderChildren();}
+function bindChildren(){if($$('btnSaveChild'))$$('btnSaveChild').onclick=saveChild;if($$('btnResetChild'))$$('btnResetChild').onclick=resetChild;['chFilterAssembly','chFilterStatus','chAttendanceDate'].forEach(id=>{if($$(id))$$(id).onchange=renderChildren;});}
+
+/* ---------- Tableaux de bord et rapports V30 ---------- */
+async function renderConsolidatedDashboard(){
+ const el=$$('bilanContent');if(!el)return;try{
+ const p=currentProfile(),c=cloud();const [{data:members,error:me},{data:events,error:ee},{data:reports,error:re}]=await Promise.all([
+ c.from('members').select('id,assembly_id,sector_id,sub_center_id').eq('zone_id','edd6df7a-7e30-4f70-bb20-3e70b7eb90bb').limit(5000),
+ c.from('community_events').select('id,start_at,event_type').eq('published',true).gte('start_at',new Date().toISOString()).limit(500),
+ c.from('community_reports').select('id,report_date').eq('published',true).limit(500)]);
+ const err=[me,ee,re].find(Boolean);if(err)throw err;
+ let children=[];if(p?.role==='admin'||(p?.role==='leader'&&Number(p.post)===4)){const cr=await c.from('children_records').select('id,assembly_id,category,status').eq('status','active').limit(5000);if(cr.error)throw cr.error;children=cr.data||[];}
+ const asmN=new Set((members||[]).map(x=>x.assembly_id).filter(Boolean)).size;
+ el.innerHTML=`<div class="stats-grid"><div class="stat"><b>${(members||[]).length}</b><span>Membres adultes suivis</span></div><div class="stat"><b>${children.length}</b><span>Enfants actifs${p?.role==='admin'||Number(p?.post)===4?'':' (accès responsable N°4)'}</span></div><div class="stat"><b>${asmN}</b><span>Assemblées représentées</span></div><div class="stat"><b>${(events||[]).length}</b><span>Activités à venir</span></div><div class="stat"><b>${(reports||[]).length}</b><span>Comptes rendus publiés</span></div></div><h3>Répartition des enfants</h3><div class="list-item">${['Bébés','Tout-petits','Enfants','Adolescents'].map(k=>`<div class="row"><span>${k}</span><b>${children.filter(x=>x.category===k).length}</b></div>`).join('')}</div><p class="text-small text-muted">Données issues des tables centrales disponibles. Les indicateurs financiers détaillés restent accessibles selon les droits du poste.</p>`;
+ }catch(e){el.innerHTML='<p>Impossible de charger le bilan : '+esc(e.message||e)+'. Exécutez le script SQL V29–V31.</p>';}
+}
+function printConsolidatedReport(){const content=$$('bilanContent')?.innerHTML||'';const w=window.open('','_blank');if(!w)return alert('Autorisez les fenêtres contextuelles pour imprimer le rapport.');w.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Bilan CMCI</title><style>body{font:14px Arial;padding:28px;color:#222}h1{font-size:22px}.stats-grid{display:flex;flex-wrap:wrap;gap:12px}.stat,.list-item{border:1px solid #bbb;padding:12px;margin:8px 0}.stat b{display:block;font-size:24px}.crest{text-align:center;font-weight:bold;margin-bottom:20px}@media print{button{display:none}}</style></head><body><div class="crest">CMCI CÔTE D’IVOIRE · ZONE SPIRITUELLE D’ATTIÉKOI</div><h1>Rapport consolidé de suivi</h1><p>Date : '+new Date().toLocaleDateString('fr-FR')+'</p>'+content+'<p style="margin-top:45px">Responsable : ____________________ &nbsp;&nbsp; Signature : ____________________</p></body></html>');w.document.close();w.print();}
 
 async function renderCommunity(){
   const ids=['communityEvents','communityAnnouncements','communityReports','communityBirthdays','communityResources'];
