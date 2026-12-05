@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Suivi de Zone — Version 25 · Espace communautaire</title>
+<title>Suivi de Zone — Version 26 · Anniversaires communautaires</title>
 <style>
 /* ==========================================================================
    SUIVI DE ZONE — Design inspiré de « Dossier de Brisement des Liens »
@@ -741,6 +741,14 @@ body.dark #prayerViewContent *{color:#111}
       <label for="crUrl">Lien du PDF ou de la vidéo YouTube</label><input id="crUrl" type="url" placeholder="https://…">
       <div class="check-row"><input type="checkbox" id="crPublish" checked><label for="crPublish">Publier immédiatement</label></div>
       <button class="btn" id="btnSaveTeachingResource">Enregistrer la ressource</button>
+      <hr>
+      <h3>Gérer les anniversaires communautaires</h3>
+      <p class="text-small text-muted">Ajouter uniquement les personnes ayant accepté que leur anniversaire soit visible par les membres connectés. Seuls le jour et le mois seront affichés.</p>
+      <label for="cbName">Nom et prénoms</label><input id="cbName" maxlength="140" placeholder="Nom du membre">
+      <div class="row"><div><label for="cbDate">Date de naissance</label><input id="cbDate" type="date"></div><div><label for="cbAssembly">Assemblée</label><select id="cbAssembly"><option value="">Non précisée</option></select></div></div>
+      <div class="check-row"><input type="checkbox" id="cbConsent"><label for="cbConsent">La personne a donné son accord pour l’affichage de son anniversaire</label></div>
+      <button class="btn" id="btnSaveCommunityBirthday">Ajouter l’anniversaire</button>
+      <div id="communityBirthdayAdminList"></div>
       <hr>
       <h3>Publier un compte rendu pour les membres</h3>
       <label for="cpTitle">Titre du compte rendu</label><input id="cpTitle" maxlength="180" placeholder="Ex. Compte rendu du culte dominical">
@@ -2289,6 +2297,7 @@ async function renderCommunity(){
     const c=cloud(),{data:{session}}=await c.auth.getSession();
     if(!session){ids.forEach(id=>{if($$(id))$$(id).innerHTML='<p>Connectez-vous avec votre compte membre pour consulter cet espace.</p>';});return;}
     const p=currentProfile();if(!p||!['member','leader','admin'].includes(roleCode())){ids.forEach(id=>{if($$(id))$$(id).innerHTML='<p>Votre compte doit être validé pour accéder à cet espace.</p>';});return;}
+    if(roleCode()==='admin')await renderCommunityBirthdayAdmin();
     const [ann,reps,birth,res]=await Promise.all([
       c.from('community_announcements').select('id,title,body,published_at,scope_label').eq('published',true).order('published_at',{ascending:false}).limit(30),
       c.from('community_reports').select('id,title,summary,report_date,document_url,scope_label').eq('published',true).order('report_date',{ascending:false}).limit(30),
@@ -2300,8 +2309,8 @@ async function renderCommunity(){
     const card=(title,desc,meta,link)=>`<div class="list-item"><b>${esc(title||'Sans titre')}</b>${desc?`<p>${esc(desc)}</p>`:''}<div class="meta">${esc(meta||'')}</div>${link?`<p><a href="${esc(link)}" target="_blank" rel="noopener">Ouvrir / consulter</a></p>`:''}</div>`;
     $$('communityAnnouncements').innerHTML=(ann.data||[]).map(x=>card(x.title,x.body,[x.scope_label,x.published_at?fmtDate(String(x.published_at).slice(0,10)):'' ].filter(Boolean).join(' · '))).join('')||'<p>Aucune annonce publiée pour le moment.</p>';
     $$('communityReports').innerHTML=(reps.data||[]).map(x=>card(x.title,x.summary,[x.scope_label,x.report_date?fmtDate(x.report_date):''].filter(Boolean).join(' · '),x.document_url)).join('')||'<p>Aucun compte rendu publié pour le moment.</p>';
-    const now=new Date(),m=now.getMonth()+1,d=now.getDate(),days=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
-    const bdays=(birth.data||[]).map(x=>({...x,when:new Date(now.getFullYear(),(+x.birth_month||1)-1,+x.birth_day||1)})).filter(x=>x.when>=new Date(now.getFullYear(),now.getMonth(),now.getDate())).sort((a,b)=>a.when-b.when).slice(0,20);
+    const now=new Date();now.setHours(0,0,0,0);
+    const bdays=(birth.data||[]).map(x=>{let when=new Date(now.getFullYear(),(+x.birth_month||1)-1,+x.birth_day||1);if(when<now)when=new Date(now.getFullYear()+1,(+x.birth_month||1)-1,+x.birth_day||1);return {...x,when};}).sort((a,b)=>a.when-b.when).slice(0,20);
     $$('communityBirthdays').innerHTML=bdays.map(x=>card(x.display_name,'',[x.when.toLocaleDateString('fr-FR',{day:'2-digit',month:'long'}),x.assembly_name].filter(Boolean).join(' · '))).join('')||'<p>Aucun anniversaire communiqué prochainement.</p>';
     $$('communityResources').innerHTML=(res.data||[]).map(x=>card(x.title,x.description,[x.category,x.resource_type==='youtube'?'Vidéo':'Document',x.published_at?fmtDate(String(x.published_at).slice(0,10)):'' ].filter(Boolean).join(' · '),x.url)).join('')||'<p>Aucun enseignement publié pour le moment.</p>';
   }catch(e){
@@ -2341,8 +2350,31 @@ async function saveCommunityReport(){
 }
 function bindCommunityAdmin(){
   const bind=(id,fn)=>{const el=$$(id);if(el)el.onclick=fn;};
-  bind('btnSaveCommunityAnnouncement',saveCommunityAnnouncement);bind('btnSaveTeachingResource',saveTeachingResource);bind('btnSaveCommunityReport',saveCommunityReport);
+  bind('btnSaveCommunityAnnouncement',saveCommunityAnnouncement);bind('btnSaveTeachingResource',saveTeachingResource);bind('btnSaveCommunityReport',saveCommunityReport);bind('btnSaveCommunityBirthday',saveCommunityBirthday);
 }
+async function saveCommunityBirthday(){
+  if(roleCode()!=='admin')return alert('Gestion réservée à l’administrateur.');
+  const name=$$('cbName').value.trim(),date=$$('cbDate').value,assembly=$$('cbAssembly').value;
+  if(!name||!date||!$$('cbConsent').checked)return alert('Indiquez le nom, la date et confirmez le consentement de la personne.');
+  const dt=new Date(date+'T12:00:00');
+  const {error}=await cloud().from('community_birthdays').insert({display_name:name,birth_month:dt.getMonth()+1,birth_day:dt.getDate(),assembly_name:assembly||null,visible:true});
+  if(error)return alert('Enregistrement impossible : '+error.message);
+  ['cbName','cbDate'].forEach(id=>{$$(id).value='';});$$('cbConsent').checked=false;toast('Anniversaire ajouté.');await renderCommunity();
+}
+async function deleteCommunityBirthday(id){
+  if(roleCode()!=='admin'||!confirm('Retirer cet anniversaire de l’espace communautaire ?'))return;
+  const {error}=await cloud().from('community_birthdays').delete().eq('id',id);
+  if(error)return alert('Suppression impossible : '+error.message);await renderCommunity();
+}
+async function renderCommunityBirthdayAdmin(){
+  if(roleCode()!=='admin')return;
+  const sel=$$('cbAssembly');if(sel&&sel.options.length<=1){try{const {data}=await cloud().from('assemblies').select('name').order('name');(data||[]).forEach(a=>sel.add(new Option(a.name,a.name)));}catch(e){}}
+  const box=$$('communityBirthdayAdminList');if(!box)return;
+  const {data,error}=await cloud().from('community_birthdays').select('id,display_name,birth_month,birth_day,assembly_name,visible').order('birth_month').order('birth_day');
+  if(error){box.innerHTML='<p class="text-small">Chargement des anniversaires impossible : '+esc(error.message)+'</p>';return;}
+  box.innerHTML='<h3>Anniversaires enregistrés</h3>'+((data||[]).map(x=>`<div class="list-item"><b>${esc(x.display_name)}</b><div class="meta">${String(x.birth_day).padStart(2,'0')}/${String(x.birth_month).padStart(2,'0')} · ${esc(x.assembly_name||'Assemblée non précisée')} · ${x.visible?'Visible':'Masqué'}</div><button class="btn danger sm" onclick="deleteCommunityBirthday('${x.id}')">Retirer</button></div>`).join('')||'<p class="text-small">Aucun anniversaire enregistré.</p>');
+}
+
 
 function renderRencontres(){
   const el=$$('tab-rencontres'); if(!el)return;
