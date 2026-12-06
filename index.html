@@ -1321,7 +1321,41 @@ body.auth-locked #toolbar,body.auth-locked #tabsWrap,body.auth-locked #main{disp
   <!-- ===================== DONS À DIEU (TRÉSORIER) ===================== -->
   <section id="tab-dons" hidden>
     <h2 class="section-title">🙏 Dons à Dieu</h2>
-    <p class="text-small text-muted">Visible du responsable N°1, des finances N°2 et de l’administrateur. Saisie réservée aux finances N°2.</p>
+    <p class="text-small text-muted">Calcul personnel accessible aux membres. L’enregistrement des dons collectés dans l’assemblée reste réservé aux finances N°2, au responsable N°1 et à l’administrateur.</p>
+
+    <div class="card" id="godGiftCalculator">
+      <h3 style="margin-bottom:8px">🧮 Calculer mes dons à Dieu</h3>
+      <p class="text-small text-muted">Indiquez l’argent reçu et le pourcentage que vous souhaitez consacrer à Dieu. La dîme de 10 % est toujours comprise dans le total. Le reste est réparti entre les rubriques d’offrandes de la CMCI.</p>
+      <label for="ggIncome">Argent reçu (FCFA)</label>
+      <input type="number" min="0" inputmode="numeric" id="ggIncome" placeholder="Ex. 150000">
+      <label for="ggPercent" style="margin-top:10px">Mon pourcentage pour Dieu (%)</label>
+      <input type="number" min="0" max="100" step="0.1" id="ggPercent" value="20">
+      <div class="chips" id="ggChips" style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0">
+        <button type="button" class="btn ghost sm" data-gg-p="10">10 %</button>
+        <button type="button" class="btn ghost sm" data-gg-p="15">15 %</button>
+        <button type="button" class="btn ghost sm" data-gg-p="20">20 %</button>
+        <button type="button" class="btn ghost sm" data-gg-p="25">25 %</button>
+      </div>
+      <label for="ggRound">Arrondi des montants (FCFA)</label>
+      <input type="number" min="1" step="1" id="ggRound" value="5">
+      <div id="ggWarning" class="notice" hidden style="margin-top:8px"></div>
+      <div id="ggResult" hidden style="margin-top:14px">
+        <div class="card" style="background:var(--soft);margin:0 0 10px">
+          <div class="text-small text-muted">Total à donner à Dieu</div>
+          <div id="ggTotal" style="font-size:28px;font-weight:800;color:var(--navy)">0 FCFA</div>
+          <div class="row" style="margin-top:8px">
+            <div><small>Dîme</small><b id="ggTithe">0</b></div>
+            <div><small>Offrandes</small><b id="ggOfferTotal">0</b></div>
+          </div>
+        </div>
+        <h4>Répartition des offrandes</h4>
+        <div id="ggRubricList"></div>
+        <div class="actions" style="margin-top:12px">
+          <button type="button" class="btn" id="ggWhatsApp">Envoyer sur WhatsApp</button>
+          <button type="button" class="btn ghost" id="ggPrint">Imprimer</button>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <div class="row"><div><label>Date du culte</label><input type="date" id="dnDate"></div><div><label>Assemblée</label><select id="dnAsm"></select></div></div>
       <label>Membre</label><select id="dnMember"></select>
@@ -1679,7 +1713,7 @@ function canEditModule(m){const p=currentProfile();if(!p)return false;if(p.role=
 function can(w){const p=currentProfile();if(!p)return false;if(p.role==='admin')return true;return w==='gifts'?p.post===2:(w==='giftsView'?[1,2].includes(p.post):false);}
 const TABLE_MODULE={members:'members',souls:'souls',baptemes:'bapteme',reports:'reports',acts:'activities',prayers:'prayers',prayerHours:'prayers',fin:'finance',dimes:'finance',gifts:'dons',giftTotals:'dons'};
 function canWriteKey(k){return canEditModule(TABLE_MODULE[k]||'structure');}
-function tabAllowed(t){const r=roleCode(),p=currentProfile();if(r==='admin'||t==='home')return true;if(t==='community')return ['member','leader'].includes(r);if(t==='children')return r==='leader'&&p.post===4;if(t==='bilan')return r==='leader'||r==='admin';if(r!=='leader')return false;if(t==='inscr')return canValidate();if(t==='dons')return can('giftsView');if(t==='transfer')return false;if(t==='structure')return canEditModule('structure');return true;}
+function tabAllowed(t){const r=roleCode(),p=currentProfile();if(r==='admin'||t==='home')return true;if(t==='community')return ['member','leader'].includes(r);if(t==='dons')return ['member','leader'].includes(r);if(t==='children')return r==='leader'&&p.post===4;if(t==='bilan')return r==='leader'||r==='admin';if(r!=='leader')return false;if(t==='inscr')return canValidate();if(t==='dons')return can('giftsView');if(t==='transfer')return false;if(t==='structure')return canEditModule('structure');return true;}
 function visibleTabs(){return TABS.filter(t=>tabAllowed(t[0]));}
 let _locks=false;
 function applySaveLocks(){if(_locks)return;_locks=true;
@@ -1839,6 +1873,46 @@ async function promoteMember(btn){
   const {error}=await cloud().from('app_profiles').update({role:'leader',level:lv,post:po,unit_id:lv==='zone'?null:un}).eq('user_id',r.dataset.u);
   if(error){alert('Erreur : '+error.message);return;}toast('✓ Dirigeant nommé');renderInscr();
 }
+
+/* ---------- Calculateur personnel : dons à Dieu uniquement ---------- */
+let godGiftPlan=null;
+const ggMoney=n=>Math.round(n).toLocaleString('fr-FR')+' FCFA';
+function calculateGodGifts(){
+  const income=Math.max(0,+$$('ggIncome').value||0),pct=Math.max(0,Math.min(100,+$$('ggPercent').value||0)),step=Math.max(1,Math.round(+$$('ggRound').value||1));
+  if(!income){$$('ggResult').hidden=true;godGiftPlan=null;return;}
+  const tithe=Math.round(income*0.10),wanted=Math.round(income*pct/100),total=Math.max(tithe,wanted),offer=total-tithe;
+  const rubrics=activeOfferRubrics().filter(r=>!['dîmes','dime','dîme'].includes(String(r.name||'').toLocaleLowerCase('fr')));
+  const amounts={};
+  if(rubrics.length){
+    const share=Math.floor((offer/rubrics.length)/step)*step;
+    rubrics.forEach(r=>amounts[r.id]={name:r.name,amount:share});
+    const reserve=rubrics.find(r=>String(r.name).toLocaleLowerCase('fr')==='miséricorde assemblée')||rubrics[rubrics.length-1];
+    amounts[reserve.id].amount+=offer-share*rubrics.length;
+  }
+  godGiftPlan={income,pct,tithe,total,offer,amounts,step};
+  $$('ggResult').hidden=false;
+  $$('ggTotal').textContent=ggMoney(total);$$('ggTithe').textContent=ggMoney(tithe);$$('ggOfferTotal').textContent=ggMoney(offer);
+  $$('ggRubricList').innerHTML=rubrics.map(r=>`<div class="list-item" style="display:flex;justify-content:space-between;gap:10px"><span>${esc(r.name)}</span><b>${ggMoney(amounts[r.id]?.amount||0)}</b></div>`).join('')||'<p class="text-small text-muted">Aucune rubrique d’offrande active. Le total calculé correspond uniquement à la dîme.</p>';
+  const w=$$('ggWarning');w.hidden=wanted>=tithe;w.textContent='Le pourcentage choisi est inférieur à la dîme de 10 %. Le total est donc ajusté à 10 %.';
+}
+function godGiftMessage(){
+  const p=godGiftPlan;if(!p)return '';
+  const lines=['*Mes dons à Dieu*',`Argent reçu : ${ggMoney(p.income)}`,`Pourcentage choisi : ${p.pct} %`,`*Total à donner : ${ggMoney(p.total)}*`,'',`Dîme (10 %) : ${ggMoney(p.tithe)}`,`Total des offrandes : ${ggMoney(p.offer)}`,'','*Répartition des offrandes*'];
+  Object.values(p.amounts).forEach(x=>lines.push(`- ${x.name} : ${ggMoney(x.amount)}`));
+  return lines.join('\n');
+}
+function initGodGiftCalculator(){
+  const income=$$('ggIncome'),pct=$$('ggPercent'),round=$$('ggRound');
+  if(!income||income.dataset.bound)return;
+  income.dataset.bound='1';
+  const saved=(()=>{try{return JSON.parse(localStorage.getItem('cmci_god_gift_calc')||'{}')}catch(e){return {}}})();
+  if(saved.pct)pct.value=saved.pct;if(saved.step)round.value=saved.step;
+  const update=()=>{calculateGodGifts();try{localStorage.setItem('cmci_god_gift_calc',JSON.stringify({pct:+pct.value||20,step:+round.value||5}))}catch(e){}};
+  income.addEventListener('input',update);pct.addEventListener('input',update);round.addEventListener('input',update);
+  $$('ggChips').addEventListener('click',e=>{const b=e.target.closest('[data-gg-p]');if(!b)return;pct.value=b.dataset.ggP;update()});
+  $$('ggWhatsApp').onclick=()=>{if(godGiftPlan)window.open('https://wa.me/?text='+encodeURIComponent(godGiftMessage()),'_blank')};
+  $$('ggPrint').onclick=()=>{if(!godGiftPlan)return;const w=window.open('','_blank');if(!w)return;w.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Mes dons à Dieu</title><body style="font:16px Arial;padding:24px"><h1>Mes dons à Dieu</h1><pre style="white-space:pre-wrap;font:16px Arial">'+godGiftMessage().replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre></body></html>');w.document.close();w.print()};
+}
 /* ---------- Dons à Dieu (trésorier) ---------- */
 function recomputeGiftTotals(asm,date){
   const list=db.gifts.filter(g=>g.asm===asm&&g.date===date),funds={};let dime=0;
@@ -1858,11 +1932,11 @@ function migrateLegacyDons(){
 }
 function renderDons(){
   const sc=currentProfile()?.localAsm||null,ao=(db.asm||[]).filter(a=>!sc||a.id===sc).map(a=>`<option value="${esc(a.id)}">${esc(a.n)}</option>`).join('');
-  $$('dnAsm').innerHTML=ao;{const f=document.querySelector('#tab-dons .card');if(f)f.style.display=canEditModule('dons')?'':'none';}$$('dnFilterAsm').innerHTML=(sc?'':'<option value="">Toutes les assemblées</option>')+ao;
+  $$('dnAsm').innerHTML=ao;const cards=document.querySelectorAll('#tab-dons > .card');if(cards[0])cards[0].style.display='';if(cards[1])cards[1].style.display=canEditModule('dons')?'':'none';if(cards[2])cards[2].style.display=can('giftsView')?'':'none';$$('dnFilterAsm').innerHTML=(sc?'':'<option value="">Toutes les assemblées</option>')+ao;
   if(!$$('dnDate').value)$$('dnDate').value=today();
   fillDnMembers();
-  $$('dnFunds').innerHTML=activeOfferRubrics().filter(r=>r.name.toLocaleLowerCase('fr')!=='dîmes').map(r=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,150px);gap:8px;align-items:center;margin-top:6px"><b>${esc(r.name)}</b><input type="number" min="0" inputmode="numeric" data-dn-rub="${esc(r.id)}" placeholder="0"></div>`).join('');
-  $$('dnAsm').onchange=fillDnMembers;$$('dnFilterAsm').onchange=listDons;$$('dnFilterDate').onchange=listDons;$$('btnDnSave').onclick=saveDon;listDons();
+  $$('dnFunds').innerHTML=activeOfferRubrics().filter(r=>r.name.toLocaleLowerCase('fr')!=='dîmes'&&r.name.toLocaleLowerCase('fr')!=='dime').map(r=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,150px);gap:8px;align-items:center;margin-top:6px"><b>${esc(r.name)}</b><input type="number" min="0" inputmode="numeric" data-dn-rub="${esc(r.id)}" placeholder="0"></div>`).join('');
+  initGodGiftCalculator();$$('dnAsm').onchange=fillDnMembers;$$('dnFilterAsm').onchange=listDons;$$('dnFilterDate').onchange=listDons;$$('btnDnSave').onclick=saveDon;listDons();
 }
 function fillDnMembers(){const a=$$('dnAsm').value;$$('dnMember').innerHTML=db.members.filter(m=>!a||m.asm===a).sort((x,y)=>memberName(x.id).localeCompare(memberName(y.id),'fr')).map(m=>`<option value="${esc(m.id)}">${esc(memberName(m.id))}</option>`).join('')||'<option value="">— aucun membre —</option>';}
 function saveDon(){
