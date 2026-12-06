@@ -672,7 +672,7 @@ body.dark #reportViewContent .rv,body.dark #prayerViewContent{background:#fff;co
 body.dark #prayerViewContent *{color:#111}
 </style>
 <style>.adm-only[hidden]{display:none!important}</style><style>
-/* V32 — portail d'accès simplifié */
+/* V33 — portail d'accès simplifié */
 #authPortal{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:18px;background:linear-gradient(145deg,#071b3d,#123d69 58%,#d2a94b);font-family:Arial,sans-serif;overflow:auto}
 #authPortal.show{display:flex}#authPortal .ap-card{width:min(100%,470px);background:#fff;color:#17243a;border-radius:22px;padding:26px 22px;box-shadow:0 18px 60px #0005;text-align:center}
 #authPortal .ap-logo{font-size:42px;margin-bottom:6px}#authPortal h1{font-size:25px;margin:4px 0;color:#102b52}#authPortal .ap-sub{color:#58677c;margin:0 0 22px;font-size:14px}
@@ -1544,7 +1544,7 @@ function openCloudSync(){
   const u=localStorage.getItem('sz_cloud_email')||'';
   const connected=!!(cloudClient);
   const panel=document.createElement('div'); panel.className='modal-overlay open'; panel.id='cloudSyncModal';
-  panel.innerHTML=`<div class="modal-box" style="max-width:440px"><button type="button" class="sheet-close" onclick="closeModal('cloudSyncModal')">×</button><h2>☁️ Synchronisation de la zone</h2><p class="subtitle">Base centrale · Zone spirituelle d’Attiékoi</p><p id="cloudStatus" class="text-small">Vérification de la connexion…</p><label for="cloudEmail">Adresse e-mail du compte</label><input id="cloudEmail" type="email" autocomplete="username" value="${esc(u)}" placeholder="Adresse e-mail"><label for="cloudPassword">Mot de passe</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"><div class="modal-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" onclick="cloudSignIn()">Se connecter</button><button class="btn secondary" onclick="cloudSendPasswordReset()">Mot de passe oublié ?</button><button class="btn secondary" onclick="cloudSignOut()">Déconnexion</button><button class="btn" style="grid-column:1/-1" onclick="cloudSyncNow()">🔄 Synchroniser maintenant</button><button class="btn secondary" style="grid-column:1/-1" onclick="closeModal('cloudSyncModal')">Fermer</button></div><p class="text-small" style="margin-top:12px">Les données restent enregistrées sur ce téléphone. La synchronisation nécessite Internet et un compte autorisé.</p></div>`;
+  panel.innerHTML=`<div class="modal-box" style="max-width:440px"><button type="button" class="sheet-close" onclick="closeModal('cloudSyncModal')">×</button><h2>☁️ Synchronisation de la zone</h2><p class="subtitle">Base centrale · Zone spirituelle d’Attiékoi</p><p id="cloudStatus" class="text-small">Vérification de la connexion…</p><label for="cloudEmail">Numéro de téléphone ou e-mail</label><input id="cloudEmail" type="text" autocomplete="username" value="${esc(u)}" placeholder="Téléphone ou e-mail"><label for="cloudPassword">Mot de passe</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"><div class="modal-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" onclick="cloudSignIn()">Se connecter</button><button class="btn secondary" onclick="cloudSendPasswordReset()">Mot de passe oublié ?</button><button class="btn secondary" onclick="cloudSignOut()">Déconnexion</button><button class="btn" style="grid-column:1/-1" onclick="cloudSyncNow()">🔄 Synchroniser maintenant</button><button class="btn secondary" style="grid-column:1/-1" onclick="closeModal('cloudSyncModal')">Fermer</button></div><p class="text-small" style="margin-top:12px">Les données restent enregistrées sur ce téléphone. La synchronisation nécessite Internet et un compte autorisé.</p></div>`;
   document.body.appendChild(panel);
   cloudRefreshStatus();
 }
@@ -1585,10 +1585,17 @@ async function cloudSaveNewPassword(){
   }catch(e){const st=$$('cloudRecoveryStatus');if(st)st.textContent=e.message||String(e);else alert(e.message||e);}
 }
 window.addEventListener('load',function(){setTimeout(cloudShowPasswordRecovery,700);});
+async function authSignIn(ident,password){
+  if(ident.includes('@'))return cloud().auth.signInWithPassword({email:ident,password});
+  const ph=portalNormalizePhone(ident);
+  const r=await cloud().auth.signInWithPassword({phone:ph,password});
+  if(!r.error)return r;
+  const r2=await cloud().auth.signInWithPassword({email:ph.replace('+','')+'@membres.cmci.invalid',password});
+  return r2.error?r:r2;
+}
 async function cloudSignIn(){
   try{const ident=$$('cloudEmail')?.value.trim(),password=$$('cloudPassword')?.value;if(!ident||!password)throw new Error('Renseignez votre numéro ou votre e-mail et votre mot de passe.');
-    const credentials=ident.includes('@')?{email:ident,password}:{email:portalPhoneAuthEmail(ident),password};
-    const {data,error}=await cloud().auth.signInWithPassword(credentials);if(error)throw error;
+    const {data,error}=await authSignIn(ident,password);if(error)throw error;
     if(ident.includes('@'))localStorage.setItem('sz_cloud_email',ident);if($$('cloudPassword'))$$('cloudPassword').value='';await loadProfile();await cloudRefreshStatus();applyRoleUI();await enterAuthenticatedApp();
   }catch(e){alert('Connexion impossible : '+(e.message||e));}
 }
@@ -1693,7 +1700,7 @@ async function initRoles(){
   const {data:{session}}=await cloud().auth.getSession();
   if(!session){document.body.classList.add('auth-locked');$$('authPortal').classList.add('show');showAuthHome();const out=$$('btnLogoutMenu');if(out)out.hidden=true;return;}
   await loadProfile();const rc=roleCode();
-  if(rc==='none'){await cloud().auth.signOut();document.body.classList.add('auth-locked');$$('authPortal').classList.add('show');showAuthHome();return;}
+  if(rc==='none'){await cloud().auth.signOut();alert('Votre compte n’a pas de profil actif. Contactez l’administrateur pour le rattacher à une assemblée.');document.body.classList.add('auth-locked');$$('authPortal').classList.add('show');showAuthHome();return;}
   document.body.classList.remove('auth-locked');$$('authPortal').classList.remove('show');const out=$$('btnLogoutMenu');if(out)out.hidden=false;
   applyRoleUI();
   if(rc==='pending')alert('Votre inscription est en attente de validation par le responsable de votre assemblée.');
@@ -1726,12 +1733,13 @@ function portalNormalizePhone(v){
   // Les numéros ivoiriens locaux conservent leurs 10 chiffres, y compris le zéro initial.
   return '+225'+n;
 }
-// Les membres utilisent leur téléphone comme identifiant visible. Supabase Auth
-// reçoit une adresse interne non distribuable : aucun SMS ni e-mail membre n'est envoyé.
-function portalPhoneAuthEmail(v){
+// Authentification native Supabase par téléphone + mot de passe.
+// Le fournisseur Phone doit être activé et la confirmation du téléphone désactivée
+// si aucun prestataire SMS n'est configuré. Les comptes e-mail existants restent acceptés.
+function portalPhoneCredentials(v,password){
   const phone=portalNormalizePhone(v);
   if(!/^\+225\d{10}$/.test(phone))throw new Error('Saisissez un numéro ivoirien valide de 10 chiffres.');
-  return phone.replace('+','')+'@membres.cmci.invalid';
+  return {phone,password};
 }
 function toggleSecretVisibility(id,visible){const field=$$(id);if(field)field.type=visible?'text':'password';}
 function showAuthHome(){['apHome','apLogin','apRegister'].forEach(id=>{$$(id).hidden=id!=='apHome';});}
@@ -1746,8 +1754,7 @@ async function showAuthRegister(){
 async function portalLogin(){
   const ident=$$('apLoginId').value.trim(),password=$$('apLoginPass').value,err=$$('apLoginError');err.textContent='';
   try{if(!ident||!password)throw new Error('Saisissez votre numéro de téléphone ou votre e-mail et votre code secret.');
-    const credentials=ident.includes('@')?{email:ident,password}:{email:portalPhoneAuthEmail(ident),password};
-    const {error}=await cloud().auth.signInWithPassword(credentials);if(error)throw error;
+    const {error}=await authSignIn(ident,password);if(error)throw error;
     if(ident.includes('@'))localStorage.setItem('sz_cloud_email',ident);
     await loadProfile();await enterAuthenticatedApp();
   }catch(e){err.textContent=(e.message||String(e)).replace('Invalid login credentials','Numéro/e-mail ou code secret incorrect.');}
@@ -1759,8 +1766,9 @@ async function portalRegister(){
     if(!/^\+225\d{10}$/.test(phone))throw new Error('Saisissez un numéro ivoirien valide de 10 chiffres.');
     if(pass.length<6)throw new Error('Le code secret doit contenir au moins 6 caractères.');
     if(!assembly)throw new Error('Choisissez votre assemblée.');
-    const authEmail=portalPhoneAuthEmail(phone);
-    const {error}=await cloud().auth.signUp({email:authEmail,password:pass,options:{data:{full_name:name,phone,assembly_id:assembly,birth_date:birth||null,church_function:'Aucune fonction',disciple_maker:disciple,disciple_maker_phone:'',requested_assembly_id:assembly}}});
+    const meta={full_name:name,phone,assembly_id:assembly,birth_date:birth||null,church_function:'Aucune fonction',disciple_maker:disciple,disciple_maker_phone:'',requested_assembly_id:assembly};
+    let {error}=await cloud().auth.signUp({phone,password:pass,options:{data:meta}});
+    if(error&&/phone|sms|provider|otp/i.test(error.message||''))({error}=await cloud().auth.signUp({email:phone.replace('+','')+'@membres.cmci.invalid',password:pass,options:{data:meta}}));
     if(error)throw error;
     await cloud().auth.signOut();
     alert('Votre demande a été envoyée. Vous pourrez vous connecter après validation par un responsable.');
