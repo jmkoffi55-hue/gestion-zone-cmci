@@ -1723,7 +1723,7 @@ function portalNormalizePhone(v){
   if(n.startsWith('00'))n='+'+n.slice(2);
   if(n.startsWith('+'))return n;
   if(n.startsWith('225'))return '+'+n;
-  if(n.startsWith('0'))n=n.slice(1);
+  // Les numéros ivoiriens locaux conservent leurs 10 chiffres, y compris le zéro initial.
   return '+225'+n;
 }
 // Les membres utilisent leur téléphone comme identifiant visible. Supabase Auth
