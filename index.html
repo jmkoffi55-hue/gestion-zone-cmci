@@ -671,8 +671,27 @@ body.dark{--muted:#d2ccb4}
 body.dark #reportViewContent .rv,body.dark #prayerViewContent{background:#fff;color:#111;padding:10px;border-radius:8px}
 body.dark #prayerViewContent *{color:#111}
 </style>
-<style>.adm-only[hidden]{display:none!important}</style></head>
+<style>.adm-only[hidden]{display:none!important}</style><style>
+/* V32 — portail d'accès simplifié */
+#authPortal{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:18px;background:linear-gradient(145deg,#071b3d,#123d69 58%,#d2a94b);font-family:Arial,sans-serif;overflow:auto}
+#authPortal.show{display:flex}#authPortal .ap-card{width:min(100%,470px);background:#fff;color:#17243a;border-radius:22px;padding:26px 22px;box-shadow:0 18px 60px #0005;text-align:center}
+#authPortal .ap-logo{font-size:42px;margin-bottom:6px}#authPortal h1{font-size:25px;margin:4px 0;color:#102b52}#authPortal .ap-sub{color:#58677c;margin:0 0 22px;font-size:14px}
+#authPortal .ap-btn{width:100%;min-height:58px;border:0;border-radius:13px;font-size:18px;font-weight:700;margin:7px 0;cursor:pointer;background:#123b70;color:#fff}
+#authPortal .ap-btn.alt{background:#f1e4bd;color:#17365d;border:1px solid #d5b45c}#authPortal .ap-form{text-align:left;margin-top:14px}#authPortal label{display:block;font-weight:700;margin:12px 0 5px;color:#263b58}
+#authPortal input,#authPortal select{width:100%;min-height:48px;border:1px solid #cbd4df;border-radius:9px;padding:10px;font-size:16px;background:#fff;color:#17243a}
+#authPortal .ap-back{background:transparent;color:#17365d;border:0;padding:12px;font-size:15px;width:100%;cursor:pointer}#authPortal .ap-note{font-size:12px;color:#66758a;line-height:1.5;margin-top:15px}
+#authPortal .ap-error{color:#a51d2d;font-size:14px;min-height:20px;margin:8px 0}
+body.auth-locked #toolbar,body.auth-locked #tabsWrap,body.auth-locked #main{display:none!important}
+</style></head>
 <body>
+<div id="authPortal" aria-live="polite">
+ <div class="ap-card">
+  <div class="ap-logo">✝</div><h1>SUIVI DE ZONE CMCI</h1><p class="ap-sub">Zone Spirituelle d’Attiékoi · Espace communautaire</p>
+  <div id="apHome"><h2>Bienvenue</h2><p>Choisissez comment accéder à votre espace.</p><button class="ap-btn" onclick="showAuthLogin()">🔐 Se connecter</button><button class="ap-btn alt" onclick="showAuthRegister()">➕ Créer un compte</button><p class="ap-note">Votre compte sera activé après validation par un responsable.</p></div>
+  <div id="apLogin" class="ap-form" hidden><h2>Se connecter</h2><label for="apLoginId">Numéro de téléphone ou e-mail</label><input id="apLoginId" autocomplete="username" placeholder="Ex. 07 00 00 00 00 ou e-mail"><label for="apLoginPass">Code secret</label><input id="apLoginPass" type="password" autocomplete="current-password" placeholder="Votre mot de passe"><p class="ap-error" id="apLoginError"></p><button class="ap-btn" onclick="portalLogin()">Se connecter</button><button class="ap-back" onclick="showAuthHome()">← Retour</button></div>
+  <div id="apRegister" class="ap-form" hidden><h2>Créer mon compte</h2><label for="apRegName">Nom et prénoms</label><input id="apRegName" autocomplete="name" placeholder="Votre nom complet"><label for="apRegPhone">Numéro de téléphone</label><input id="apRegPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07 00 00 00 00"><label for="apRegPass">Choisir un code secret (6 caractères minimum)</label><input id="apRegPass" type="password" autocomplete="new-password"><label for="apRegAsm">Mon assemblée</label><select id="apRegAsm"><option value="">Chargement des assemblées…</option></select><label for="apRegBirth">Date de naissance (facultatif)</label><input id="apRegBirth" type="date"><label for="apRegDisciple">Nom de mon faiseur de disciples (facultatif)</label><input id="apRegDisciple" placeholder="Nom du responsable qui m'accompagne"><p class="ap-error" id="apRegError"></p><button class="ap-btn" onclick="portalRegister()">Envoyer ma demande</button><button class="ap-back" onclick="showAuthHome()">← Retour</button></div>
+ </div>
+</div>
 
 <!-- ===================== TOOLBAR ===================== -->
 <div class="toolbar" id="toolbar">
@@ -689,7 +708,7 @@ body.dark #prayerViewContent *{color:#111}
         <button class="adm-only" onclick="closeAllMenus(); document.getElementById('memberJsonImport').click()">👥 Importer la liste des membres (JSON / CSV)</button>
         
         <button class="adm-only" onclick="closeAllMenus(); exportBackup()">⬇️ Sauvegarde complète</button>
-        <button onclick="closeAllMenus(); openCloudSync()">☁️ Connexion et synchronisation</button>
+        <button id="btnLogoutMenu" onclick="closeAllMenus(); cloudSignOut()" hidden>🚪 Déconnexion</button>
         <button class="adm-only" onclick="closeAllMenus(); document.getElementById('restoreFile').click()">⬆️ Restaurer une sauvegarde</button>
         <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restoreBackup(this)">
         <input type="file" id="memberJsonImport" accept=".json,.csv,application/json,text/csv" style="display:none" onchange="importMembers(this)">
@@ -1513,7 +1532,12 @@ const CLOUD_CONFIG = {
 let cloudClient = null;
 function cloud(){
   if(!window.supabase || !window.supabase.createClient) throw new Error('La bibliothèque Supabase ne s’est pas chargée. Connectez-vous à Internet puis réessayez.');
-  if(!cloudClient) cloudClient=window.supabase.createClient(CLOUD_CONFIG.url,CLOUD_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  if(!cloudClient){
+    cloudClient=window.supabase.createClient(CLOUD_CONFIG.url,CLOUD_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    cloudClient.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_OUT'&&!session){document.body.classList.add('auth-locked');const portal=$$('authPortal');if(portal)portal.classList.add('show');}
+    });
+  }
   return cloudClient;
 }
 function openCloudSync(){
@@ -1562,12 +1586,13 @@ async function cloudSaveNewPassword(){
 }
 window.addEventListener('load',function(){setTimeout(cloudShowPasswordRecovery,700);});
 async function cloudSignIn(){
-  try{const email=$$('cloudEmail')?.value.trim(),password=$$('cloudPassword')?.value;if(!email||!password)throw new Error('Renseignez l’adresse e-mail et le mot de passe.');
-    const {data,error}=await cloud().auth.signInWithPassword({email,password});if(error)throw error;
-    localStorage.setItem('sz_cloud_email',email);if($$('cloudPassword'))$$('cloudPassword').value='';await loadProfile();await cloudRefreshStatus();toast('✓ Connexion à la base centrale réussie.');applyRoleUI();
+  try{const ident=$$('cloudEmail')?.value.trim(),password=$$('cloudPassword')?.value;if(!ident||!password)throw new Error('Renseignez votre numéro ou votre e-mail et votre mot de passe.');
+    const credentials=ident.includes('@')?{email:ident,password}:{phone:portalNormalizePhone(ident),password};
+    const {data,error}=await cloud().auth.signInWithPassword(credentials);if(error)throw error;
+    if(ident.includes('@'))localStorage.setItem('sz_cloud_email',ident);if($$('cloudPassword'))$$('cloudPassword').value='';await loadProfile();await cloudRefreshStatus();applyRoleUI();await enterAuthenticatedApp();
   }catch(e){alert('Connexion impossible : '+(e.message||e));}
 }
-async function cloudSignOut(){try{if(cloudClient)await cloudClient.auth.signOut();localStorage.removeItem('sz_profile');applyRoleUI();await cloudRefreshStatus();toast('Déconnexion effectuée.');}catch(e){alert(e.message||e);}}
+async function cloudSignOut(){try{if(cloudClient)await cloudClient.auth.signOut();localStorage.removeItem('sz_profile');document.body.classList.add('auth-locked');showAuthHome();$$('authPortal').classList.add('show');document.getElementById('btnLogoutMenu')?.setAttribute('hidden','');toast('Déconnexion effectuée.');}catch(e){alert(e.message||e);}}
 function cloudDate(v){return /^\d{4}-\d{2}-\d{2}/.test(String(v||''))?String(v).slice(0,10):null;}
 function cloudUuid(v){return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v||''));}
 async function cloudStructureMaps(client){
@@ -1664,12 +1689,15 @@ async function loadProfile(){
 }
 function applyRoleUI(){if(!tabAllowed(state.tab))state.tab='home';renderNav();document.querySelectorAll('.adm-only').forEach(e=>{e.hidden=roleCode()!=='admin';});}
 async function initRoles(){
-  applySaveLocks();applyRoleUI();await loadProfile();applyRoleUI();
-  const rc=roleCode();
-  if(rc==='none'){if(new URLSearchParams(location.search).get('asm')||!confirm('Avez-vous déjà un compte ?\nOK = me connecter\nAnnuler = créer mon compte'))openRegister();else openCloudSync();}
-  else if(rc==='pending')alert('Votre inscription est en attente de validation par le responsable de votre assemblée.');
+  applySaveLocks();
+  const {data:{session}}=await cloud().auth.getSession();
+  if(!session){document.body.classList.add('auth-locked');$$('authPortal').classList.add('show');showAuthHome();const out=$$('btnLogoutMenu');if(out)out.hidden=true;return;}
+  await loadProfile();const rc=roleCode();
+  if(rc==='none'){await cloud().auth.signOut();document.body.classList.add('auth-locked');$$('authPortal').classList.add('show');showAuthHome();return;}
+  document.body.classList.remove('auth-locked');$$('authPortal').classList.remove('show');const out=$$('btnLogoutMenu');if(out)out.hidden=false;
+  applyRoleUI();
+  if(rc==='pending')alert('Votre inscription est en attente de validation par le responsable de votre assemblée.');
   else if(rc==='rejected')alert('Votre inscription n’a pas été acceptée. Contactez le responsable de votre assemblée.');
-  else if(rc==='member')toast('Bienvenue dans votre espace membre.',3500);
   bindCommunityAdmin();bindChildren();if($$('btnRefreshBilan'))$$('btnRefreshBilan').onclick=renderConsolidatedDashboard;if($$('btnPrintBilan'))$$('btnPrintBilan').onclick=printConsolidatedReport;
 }
 /* ---------- Structure : récupération des assemblées depuis Supabase ---------- */
@@ -1690,30 +1718,70 @@ async function cloudPullStructure(c){
 /* ---------- Inscriptions libres avec validation (v20) ---------- */
 function canValidate(){const p=currentProfile();return !!p&&(p.role==='admin'||p.post===1);}
 function regLink(id){return location.origin+location.pathname+'?asm='+id;}
-async function openRegister(){
-  const c=cloud();let list=[];try{const {data}=await c.rpc('public_assemblies');list=data||[];}catch(e){}
-  const pre=new URLSearchParams(location.search).get('asm')||'';
-  let box=$$('regBox');if(!box){box=document.createElement('div');box.id='regBox';document.body.appendChild(box);}
-  box.innerHTML=`<div style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px"><div class="card" style="max-width:420px;width:100%;max-height:90vh;overflow:auto"><h2>Créer mon compte</h2><label>Nom complet</label><input id="rgName"><label>E-mail</label><input id="rgMail" type="email"><label>Mot de passe (8 caractères minimum)</label><input id="rgPass" type="password"><label>Mon assemblée</label><select id="rgAsm">${list.map(a=>`<option value="${esc(a.id)}"${a.id===pre?' selected':''}>${esc(a.name)}</option>`).join('')}</select><label>Date de naissance</label><input id="rgBirth" type="date"><label>Ma fonction dans l’église</label><select id="rgFn">${['Aucune fonction',...MEMBER_ROLES].map(f=>`<option>${esc(f)}</option>`).join('')}</select><label>Nom de mon faiseur de disciple</label><input id="rgDm"><label>Contact de mon faiseur de disciple</label><input id="rgDmTel" type="tel" inputmode="tel"><div class="actions" style="margin-top:12px"><button class="btn" id="rgGo">Envoyer ma demande</button><button class="btn ghost" id="rgX">Annuler</button></div></div></div>`;
-  $$('rgX').onclick=()=>{box.innerHTML='';};
-  $$('rgGo').onclick=async()=>{const n=$$('rgName').value.trim(),m=$$('rgMail').value.trim(),p=$$('rgPass').value,a=$$('rgAsm').value,b=$$('rgBirth').value,f=$$('rgFn').value,dm=$$('rgDm').value.trim(),dt=$$('rgDmTel').value.trim();
-    if(!n||!m||p.length<8||!a||!b||!dm||!dt){alert('Remplissez tous les champs (mot de passe : 8 caractères minimum).');return;}
-    const {error}=await c.auth.signUp({email:m,password:p,options:{data:{full_name:n,assembly_id:a,birth_date:b,church_function:f,disciple_maker:dm,disciple_maker_phone:dt}}});
-    if(error){alert('Inscription impossible : '+error.message);return;}
-    box.innerHTML='';alert('Demande envoyée. Votre compte sera actif après validation par le responsable de votre assemblée. Si un e-mail de confirmation vous est envoyé, ouvrez-le d’abord.');};
+function portalNormalizePhone(v){
+  let n=String(v||'').replace(/[^0-9+]/g,'');
+  if(n.startsWith('00'))n='+'+n.slice(2);
+  if(n.startsWith('+'))return n;
+  if(n.startsWith('225'))return '+'+n;
+  if(n.startsWith('0'))n=n.slice(1);
+  return '+225'+n;
+}
+function showAuthHome(){['apHome','apLogin','apRegister'].forEach(id=>{$$(id).hidden=id!=='apHome';});}
+function showAuthLogin(){['apHome','apLogin','apRegister'].forEach(id=>{$$(id).hidden=id!=='apLogin';});}
+async function showAuthRegister(){
+  ['apHome','apLogin','apRegister'].forEach(id=>{$$(id).hidden=id!=='apRegister';});
+  const sel=$$('apRegAsm');if(sel.dataset.loaded==='1')return;
+  try{const {data,error}=await cloud().rpc('public_assemblies');if(error)throw error;sel.innerHTML='<option value="">Choisir mon assemblée</option>'+(data||[]).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+    const pre=new URLSearchParams(location.search).get('asm');if(pre)sel.value=pre;sel.dataset.loaded='1';
+  }catch(e){sel.innerHTML='<option value="">Liste indisponible — réessayez</option>';$$('apRegError').textContent='Impossible de charger les assemblées : '+(e.message||e);}
+}
+async function portalLogin(){
+  const ident=$$('apLoginId').value.trim(),password=$$('apLoginPass').value,err=$$('apLoginError');err.textContent='';
+  try{if(!ident||!password)throw new Error('Saisissez votre numéro de téléphone ou votre e-mail et votre code secret.');
+    const credentials=ident.includes('@')?{email:ident,password}:{phone:portalNormalizePhone(ident),password};
+    const {error}=await cloud().auth.signInWithPassword(credentials);if(error)throw error;
+    if(ident.includes('@'))localStorage.setItem('sz_cloud_email',ident);
+    await loadProfile();await enterAuthenticatedApp();
+  }catch(e){err.textContent=(e.message||String(e)).replace('Invalid login credentials','Numéro/e-mail ou code secret incorrect.');}
+}
+async function portalRegister(){
+  const name=$$('apRegName').value.trim(),phone=portalNormalizePhone($$('apRegPhone').value),pass=$$('apRegPass').value,assembly=$$('apRegAsm').value,birth=$$('apRegBirth').value,disciple=$$('apRegDisciple').value.trim(),err=$$('apRegError');err.textContent='';
+  try{
+    if(name.length<3)throw new Error('Saisissez votre nom et vos prénoms.');
+    if(!/^\+225\d{10}$/.test(phone))throw new Error('Saisissez un numéro ivoirien valide de 10 chiffres.');
+    if(pass.length<6)throw new Error('Le code secret doit contenir au moins 6 caractères.');
+    if(!assembly)throw new Error('Choisissez votre assemblée.');
+    const {error}=await cloud().auth.signUp({phone,password:pass,options:{data:{full_name:name,assembly_id:assembly,birth_date:birth||null,church_function:'Aucune fonction',disciple_maker:disciple,disciple_maker_phone:'',requested_assembly_id:assembly}}});
+    if(error)throw error;
+    await cloud().auth.signOut();
+    alert('Votre demande a été envoyée. Vous pourrez vous connecter après validation par un responsable.');
+    showAuthHome();
+  }catch(e){err.textContent=e.message||String(e);}
+}
+async function openRegister(){await showAuthRegister();$$('authPortal').classList.add('show');document.body.classList.add('auth-locked');}
+async function enterAuthenticatedApp(){
+  await loadProfile();const rc=roleCode();
+  if(rc==='none'){await cloud().auth.signOut();throw new Error('Aucun profil CMCI n’est associé à ce compte. Contactez un administrateur.');}
+  document.body.classList.remove('auth-locked');$$('authPortal').classList.remove('show');
+  const out=$$('btnLogoutMenu');if(out)out.hidden=false;
+  applyRoleUI();
+  if(rc==='pending')alert('Votre inscription est en attente de validation par le responsable de votre assemblée.');
+  else if(rc==='rejected')alert('Votre inscription n’a pas été acceptée. Contactez le responsable de votre assemblée.');
+  else if(rc==='member')toast('Bienvenue dans votre espace membre.',3500);
+  if(typeof cloudSyncNow==='function'&&rc!=='pending'&&rc!=='rejected'){try{await cloudSyncNow();}catch(e){console.warn('Synchronisation automatique',e);}}
 }
 async function renderInscr(){
   const c=cloud();let asm=[],sec=[],sub=[];
   try{asm=(await c.from('assemblies').select('id,name')).data||[];sec=(await c.from('sectors').select('id,name')).data||[];sub=(await c.from('sub_centers').select('id,name')).data||[];}catch(e){}
   const nm=id=>(asm.find(a=>a.id===id)||{}).name||'—';
-  const {data:pend}=await c.from('app_profiles').select('user_id,full_name,email,requested_assembly_id,birth_date,church_function,disciple_maker,disciple_maker_phone').eq('status','pending');
-  $$('inList').innerHTML=(pend||[]).map(p=>`<div class="list-item"><div class="top"><b>${esc(p.full_name||'')}</b></div><div class="meta">${esc(p.email||'')} · ${esc(nm(p.requested_assembly_id))}<br>Né(e) le ${esc(p.birth_date||'—')} · ${esc(p.church_function||'—')}<br>Faiseur de disciple : ${esc(p.disciple_maker||'—')} (${esc(p.disciple_maker_phone||'—')})</div><button class="btn sm" onclick="decideReg('${p.user_id}','${p.requested_assembly_id}',true)">Valider</button> <button class="btn ghost sm" onclick="decideReg('${p.user_id}','',false)">Refuser</button></div>`).join('')||'<p class="text-small text-muted">Aucune demande en attente.</p>';
+  const {data:pend}=await c.from('app_profiles').select('user_id,full_name,email,phone,requested_assembly_id,birth_date,church_function,disciple_maker,disciple_maker_phone').eq('status','pending');
+  $$('inList').innerHTML=(pend||[]).map(p=>`<div class="list-item"><div class="top"><b>${esc(p.full_name||'')}</b></div><div class="meta">${esc(p.phone||p.email||'')} · ${esc(nm(p.requested_assembly_id))}<br>Né(e) le ${esc(p.birth_date||'—')} · ${esc(p.church_function||'—')}<br>Faiseur de disciple : ${esc(p.disciple_maker||'—')} (${esc(p.disciple_maker_phone||'—')})</div><button class="btn sm" onclick="decideReg('${p.user_id}','${p.requested_assembly_id}',true)">Valider</button> <button class="btn ghost sm" onclick="decideReg('${p.user_id}','',false)">Refuser</button></div>`).join('')||'<p class="text-small text-muted">Aucune demande en attente.</p>';
   $$('inLinks').innerHTML=asm.map(a=>`<div class="list-item"><b>${esc(a.name)}</b><div class="meta" style="word-break:break-all">${esc(regLink(a.id))}</div></div>`).join('');
   const adm=roleCode()==='admin';$$('inPromo').hidden=!adm;
-  if(adm){const {data:ms}=await c.from('app_profiles').select('user_id,full_name,email').eq('status','approved').eq('role','member');
+  if(adm){const {data:ms}=await c.from('app_profiles').select('user_id,full_name,email,phone').eq('status','approved').eq('role','member');
     const opt=l=>l.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
     window._inUnits={assembly:opt(asm),sector:opt(sec),subcenter:opt(sub),zone:''};
-    $$('inMembers').innerHTML=(ms||[]).map(m=>`<div class="list-item" data-u="${m.user_id}"><b>${esc(m.full_name||'')}</b><div class="meta">${esc(m.email||'')}</div><select class="pl">${Object.entries(LEVELS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select> <select class="pp">${[1,2,3,4].map(n=>`<option value="${n}">${POSTS[n]}</option>`).join('')}</select> <select class="pu"></select> <button class="btn sm" onclick="promoteMember(this)">Nommer</button></div>`).join('')||'<p class="text-small text-muted">Aucun membre validé.</p>';
+    $$('inMembers').innerHTML=(ms||[]).map(m=>`<div class="list-item" data-u="${m.user_id}"><b>${esc(m.full_name||'')}</b><div class="meta">${esc(m.phone||m.email||'')}</div><select class="pl">${Object.entries(LEVELS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select> <select class="pp">${[1,2,3,4].map(n=>`<option value="${n}">${POSTS[n]}</option>`).join('')}</select> <select class="pu"></select> <button class="btn sm" onclick="promoteMember(this)">Nommer</button></div>`).join('')||'<p class="text-small text-muted">Aucun membre validé.</p>';
     document.querySelectorAll('#inMembers .list-item').forEach(r=>{const l=r.querySelector('.pl'),u=r.querySelector('.pu');const f=()=>{u.innerHTML=window._inUnits[l.value];u.hidden=!u.innerHTML;};l.onchange=f;f();});renderMatch(asm);}
 }
 const _nz=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
@@ -2364,7 +2432,7 @@ async function renderConsolidatedDashboard(){
  let children=[];if(p?.role==='admin'||(p?.role==='leader'&&Number(p.post)===4)){const cr=await c.from('children_records').select('id,assembly_id,category,status').eq('status','active').limit(5000);if(cr.error)throw cr.error;children=cr.data||[];}
  const asmN=new Set((members||[]).map(x=>x.assembly_id).filter(Boolean)).size;
  el.innerHTML=`<div class="stats-grid"><div class="stat"><b>${(members||[]).length}</b><span>Membres adultes suivis</span></div><div class="stat"><b>${children.length}</b><span>Enfants actifs${p?.role==='admin'||Number(p?.post)===4?'':' (accès responsable N°4)'}</span></div><div class="stat"><b>${asmN}</b><span>Assemblées représentées</span></div><div class="stat"><b>${(events||[]).length}</b><span>Activités à venir</span></div><div class="stat"><b>${(reports||[]).length}</b><span>Comptes rendus publiés</span></div></div><h3>Répartition des enfants</h3><div class="list-item">${['Bébés','Tout-petits','Enfants','Adolescents'].map(k=>`<div class="row"><span>${k}</span><b>${children.filter(x=>x.category===k).length}</b></div>`).join('')}</div><p class="text-small text-muted">Données issues des tables centrales disponibles. Les indicateurs financiers détaillés restent accessibles selon les droits du poste.</p>`;
- }catch(e){el.innerHTML='<p>Impossible de charger le bilan : '+esc(e.message||e)+'. Exécutez le script SQL V29–V31.</p>';}
+ }catch(e){el.innerHTML='<p>Impossible de charger le bilan : '+esc(e.message||e)+'. Exécutez le script SQL V29–V32.</p>';}
 }
 function printConsolidatedReport(){const content=$$('bilanContent')?.innerHTML||'';const w=window.open('','_blank');if(!w)return alert('Autorisez les fenêtres contextuelles pour imprimer le rapport.');w.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Bilan CMCI</title><style>body{font:14px Arial;padding:28px;color:#222}h1{font-size:22px}.stats-grid{display:flex;flex-wrap:wrap;gap:12px}.stat,.list-item{border:1px solid #bbb;padding:12px;margin:8px 0}.stat b{display:block;font-size:24px}.crest{text-align:center;font-weight:bold;margin-bottom:20px}@media print{button{display:none}}</style></head><body><div class="crest">CMCI CÔTE D’IVOIRE · ZONE SPIRITUELLE D’ATTIÉKOI</div><h1>Rapport consolidé de suivi</h1><p>Date : '+new Date().toLocaleDateString('fr-FR')+'</p>'+content+'<p style="margin-top:45px">Responsable : ____________________ &nbsp;&nbsp; Signature : ____________________</p></body></html>');w.document.close();w.print();}
 
