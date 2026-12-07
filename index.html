@@ -1569,7 +1569,7 @@ function cloud(){
   if(!cloudClient){
     cloudClient=window.supabase.createClient(CLOUD_CONFIG.url,CLOUD_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
     cloudClient.auth.onAuthStateChange((event,session)=>{
-      if(event==='SIGNED_OUT'&&!session){document.body.classList.add('auth-locked');const portal=$$('authPortal');if(portal)portal.classList.add('show');}
+      if(event==='SIGNED_OUT'&&!session){localStorage.removeItem('sz_profile');document.body.classList.add('auth-locked');const portal=$('authPortal');if(portal)portal.classList.add('show');}
     });
   }
   return cloudClient;
@@ -1713,20 +1713,22 @@ function canEditModule(m){const p=currentProfile();if(!p)return false;if(p.role=
 function can(w){const p=currentProfile();if(!p)return false;if(p.role==='admin')return true;return w==='gifts'?p.post===2:(w==='giftsView'?[1,2].includes(p.post):false);}
 const TABLE_MODULE={members:'members',souls:'souls',baptemes:'bapteme',reports:'reports',acts:'activities',prayers:'prayers',prayerHours:'prayers',fin:'finance',dimes:'finance',gifts:'dons',giftTotals:'dons'};
 function canWriteKey(k){return canEditModule(TABLE_MODULE[k]||'structure');}
-function tabAllowed(t){const r=roleCode(),p=currentProfile();if(r==='admin'||t==='home')return true;if(t==='community')return ['member','leader'].includes(r);if(t==='dons')return ['member','leader'].includes(r);if(t==='children')return r==='leader'&&p.post===4;if(t==='bilan')return r==='leader'||r==='admin';if(r!=='leader')return false;if(t==='inscr')return canValidate();if(t==='dons')return can('giftsView');if(t==='transfer')return false;if(t==='structure')return canEditModule('structure');return true;}
+function tabAllowed(t){const r=roleCode(),p=currentProfile();if(r==='admin'||t==='home')return true;if(t==='community')return ['member','leader'].includes(r);if(t==='dons')return r==='member'||(r==='leader'&&can('giftsView'));if(t==='children')return r==='leader'&&p.post===4;if(t==='bilan')return r==='leader';if(r!=='leader')return false;if(t==='inscr')return canValidate();if(t==='transfer')return false;if(t==='structure')return canEditModule('structure');return true;}
 function visibleTabs(){return TABS.filter(t=>tabAllowed(t[0]));}
 let _locks=false;
 function applySaveLocks(){if(_locks)return;_locks=true;
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#btnAddMember,#btnSaveReport');if(!b)return;const m=b.id==='btnAddMember'?'members':'reports';if(!canEditModule(m)){e.stopImmediatePropagation();e.preventDefault();alert('Lecture seule : cette saisie n’est pas autorisée pour votre poste.');}},true);
   [['saveActivity','activities'],['saveFinance','finance'],['saveSpecialCollection','finance'],['saveSoul','souls'],['saveBapteme','bapteme'],['savePrayerHour','prayers'],['saveDon','dons']].forEach(([f,m])=>{const o=window[f];if(typeof o!=='function')return;window[f]=function(){if(!canEditModule(m)){alert('Lecture seule : cette saisie n’est pas autorisée pour votre poste.');return;}return o.apply(this,arguments);};});}
 async function loadProfile(){
+  // Le profil local ne doit jamais survivre à un changement de compte ou à une erreur réseau.
+  localStorage.removeItem('sz_profile');
   try{const c=cloud(),{data:{session}}=await c.auth.getSession();if(!session)return;
     const {data:p,error}=await c.from('app_profiles').select('role,assembly_id,full_name,level,post,unit_id,status').eq('user_id',session.user.id).maybeSingle();if(error)throw error;
-    if(!p){localStorage.removeItem('sz_profile');return;}
+    if(!p)return;
     let localAsm=null;const aid=(p.level==='assembly'||!p.level)?(p.unit_id||p.assembly_id):null;
     if(aid){const {data:a}=await c.from('assemblies').select('name').eq('id',aid).maybeSingle();const hit=(db.asm||[]).find(x=>String(x.n||x.name||'').toLowerCase()===String(a?.name||'').toLowerCase());localAsm=hit?.id||null;}
     localStorage.setItem('sz_profile',JSON.stringify({status:p.status||'approved',role:p.role,post:p.post,level:p.level,name:p.full_name||'',unitId:p.unit_id||null,assemblyId:p.assembly_id||null,localAsm}));
-  }catch(e){console.warn('Profil',e);}
+  }catch(e){localStorage.removeItem('sz_profile');console.warn('Profil',e);}
 }
 function applyRoleUI(){if(!tabAllowed(state.tab))state.tab='home';renderNav();document.querySelectorAll('.adm-only').forEach(e=>{e.hidden=roleCode()!=='admin';});}
 async function initRoles(){
