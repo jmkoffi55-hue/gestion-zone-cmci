@@ -3584,6 +3584,17 @@ function importParentPath(c,x,source){
   }
   return '';
 }
+function importSameAssembly(aId,bId,source){
+  if(String(aId||'')===String(bId||'')) return true;
+  const find=(id)=>((source&&source.asm)||[]).find(v=>String(v.id)===String(id))||(db.asm||[]).find(v=>String(v.id)===String(id));
+  const a=find(aId),b=find(bId);if(!a||!b||importNormText(importNameOf('asm',a))!==importNormText(importNameOf('asm',b)))return false;
+  return importParentPath('asm',a,source)===importParentPath('asm',b,null);
+}
+function importSameMember(aId,bId,source){
+  if(String(aId||'')===String(bId||'')) return true;
+  const find=(id)=>((source&&source.members)||[]).find(v=>String(v.id)===String(id))||(db.members||[]).find(v=>String(v.id)===String(id));
+  const a=find(aId),b=find(bId);return !!(a&&b&&importMemberDuplicate(a,b));
+}
 function importFindDuplicate(c,x,existing,staged,source){
   if(c==='members'){
     for(const y of [...existing,...staged]){
@@ -3592,10 +3603,9 @@ function importFindDuplicate(c,x,existing,staged,source){
       if(hit) return {record:y,reason:hit.reason};
     }
   }else if(c==='gifts'){
-    const key=[x.asm,x.date,x.memberId].map(v=>String(v||'')).join('|');
-    if(x.asm&&x.date&&x.memberId) for(const y of [...existing,...staged]) if([y.asm,y.date,y.memberId].map(v=>String(v||'')).join('|')===key) return {record:y,reason:'même membre, même assemblée et même date'};
+    if(x.asm&&x.date&&x.memberId) for(const y of [...existing,...staged]) if(String(x.date)===String(y.date)&&importSameAssembly(x.asm,y.asm,source)&&importSameMember(x.memberId,y.memberId,source)) return {record:y,reason:'même membre, même assemblée et même date'};
   }else if(c==='giftTotals'){
-    for(const y of [...existing,...staged]) if(String(x.asm||'')===String(y.asm||'')&&String(x.date||'')===String(y.date||'')) return {record:y,reason:'même assemblée et même date'};
+    for(const y of [...existing,...staged]) if(String(x.date||'')===String(y.date||'')&&importSameAssembly(x.asm,y.asm,source)) return {record:y,reason:'même assemblée et même date'};
   }else if(['subzones','loc','asm','offerRubrics'].includes(c)){
     const key=importNormText(importNameOf(c,x));
     if(key) for(const y of [...existing,...staged]){
