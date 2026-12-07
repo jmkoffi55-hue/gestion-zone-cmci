@@ -133,3 +133,11 @@ Contrôle des rôles inconnus (7 décembre 2026)
 - Seuls les rôles admin, member et leader (ainsi que les anciens rôles explicitement normalisés) obtiennent un profil actif ; les rôles inconnus sont refusés.
 - Tests synthétiques des rôles et anciens profils : 11/11 réussis.
 - Analyse syntaxique JavaScript : aucune erreur.
+
+
+Détection élargie des doublons lors des imports (7 décembre 2026)
+- En plus des membres, de la structure et des dons à Dieu, le contrôle repère maintenant les doublons probables de comptes rendus (assemblée/date), activités (type/assemblée/date/heure), réunions de prière (lieu/assemblée/date), dîmes (membre/assemblée/date), collectes spéciales (intitulé/assemblée/date), suivis d'âmes (nom/étape/assemblée/date) et listes de baptêmes/brisements (liste/assemblée/date).
+- Les correspondances d'assemblée et de membre tiennent compte des identifiants et, lorsque possible, de la hiérarchie ou de l'identité rapprochée.
+- Tests synthétiques ciblés : 10/10 réussis, y compris les cas qui doivent rester distincts.
+- Analyse syntaxique JavaScript : aucune erreur.
+- Les transactions financières ordinaires et les temps de prière individuels ne sont pas rapprochés automatiquement sur la seule base d'un montant ou d'une durée, afin d'éviter de fusionner des opérations légitimes.
