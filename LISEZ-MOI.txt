@@ -118,3 +118,11 @@ Contrôle des sous-rubriques et navigation interne (7 décembre 2026)
 - showSub() refuse aussi l'ouverture directe d'un écran interne lorsque le profil n'a pas accès à la rubrique parente.
 - Tests synthétiques des parcours par rôle : 11 groupes réussis, incluant administrateur, postes 1 à 4, membre, compte en attente et compte refusé.
 - Analyse syntaxique JavaScript : aucune erreur.
+
+
+Contrôle des actions en lecture seule (7 décembre 2026)
+- Les écrans d'activités, de réunions de prière et de temps de prière n'affichent plus les boutons de modification/suppression lorsque le poste n'a pas le droit d'écriture.
+- Les fonctions d'ouverture des formulaires d'activité, de compte rendu et de temps de prière vérifient aussi les droits avant d'afficher le formulaire.
+- Tests de rendu synthétiques : 6/6 cas réussis pour les postes en lecture seule et les postes autorisés.
+- Analyse syntaxique JavaScript : aucune erreur.
+- Des identifiants HTML réutilisés dans des fenêtres de saisie dynamiques ont été repérés ; ils sont générés dans des fenêtres distinctes, et les deux doublons de listes simultanément présentes (visiteurs et dons) restent corrigés.
