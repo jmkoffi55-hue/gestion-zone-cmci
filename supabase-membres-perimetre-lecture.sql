@@ -33,18 +33,23 @@ as $$
             and p.status = 'approved'
             and p.assembly_id = a
           )
-          or p.level = 'zone'
-          or (p.level = 'assembly' and p.unit_id = a)
           or (
-            p.level = 'sector'
-            and p.unit_id = (
-              select sector_id from public.assemblies where id = a
-            )
-          )
-          or (
-            p.level = 'subcenter'
-            and p.unit_id = (
-              select sub_center_id from public.assemblies where id = a
+            p.role = 'leader'
+            and (
+              p.level = 'zone'
+              or (p.level = 'assembly' and p.unit_id = a)
+              or (
+                p.level = 'sector'
+                and p.unit_id = (
+                  select sector_id from public.assemblies where id = a
+                )
+              )
+              or (
+                p.level = 'subcenter'
+                and p.unit_id = (
+                  select sub_center_id from public.assemblies where id = a
+                )
+              )
             )
           )
         )
