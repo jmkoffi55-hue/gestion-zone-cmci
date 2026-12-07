@@ -34,7 +34,7 @@ await new Promise(resolve => server.listen(4173, '127.0.0.1', resolve));
 let browser;
 try {
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const pageErrors = [];
 
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -66,12 +66,18 @@ try {
   await page.locator('#apLogin').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#apLoginId').count(), 1);
   assert.equal(await page.locator('#apLoginPass').getAttribute('type'), 'password');
+  await page.locator('#apLogin input[type=checkbox]').check();
+  assert.equal(await page.locator('#apLoginPass').getAttribute('type'), 'text');
+  await page.locator('#apLogin input[type=checkbox]').uncheck();
+  assert.equal(await page.locator('#apLoginPass').getAttribute('type'), 'password');
 
   await page.getByRole('button', { name: /Retour/ }).click();
   await page.getByRole('button', { name: /Créer un compte/ }).click();
   await page.locator('#apRegister').waitFor({ state: 'visible' });
   await page.waitForFunction(() => document.querySelector('#apRegAsm')?.options.length > 1);
   assert.equal(await page.locator('#apRegAsm option').nth(1).innerText(), 'Assemblée de test');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Débordement horizontal sur écran mobile');
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()), null, { timeout: 10000 });
 
   assert.deepEqual(pageErrors, [], 'Erreurs JavaScript dans le navigateur');
   console.log('OK : démarrage, accueil, connexion, inscription et chargement de la liste des assemblées.');
