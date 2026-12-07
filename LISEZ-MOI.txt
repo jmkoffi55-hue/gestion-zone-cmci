@@ -110,3 +110,11 @@ Verrouillage des comptes non validés (7 décembre 2026)
 - Ce contrôle est appliqué aux droits d'écriture des modules, aux dons, à la validation des inscriptions et au module Enfants.
 - Matrice de tests synthétiques : 16/16 cas réussis, couvrant administrateurs, dirigeants, membres, profils en attente/refusés et anciens profils sans champ status.
 - Analyse syntaxique JavaScript : aucune erreur. La sécurité effective des données reste à imposer par les politiques RLS Supabase.
+
+
+Contrôle des sous-rubriques et navigation interne (7 décembre 2026)
+- La navigation interne passe désormais par les mêmes règles d'accès que la rubrique parente.
+- Alias contrôlés : disciples/listes/formulaires de membres → Membres ; comptes rendus, réunions de prière et activités → Rencontres ; temps de prière individuel et jeûne → Collecte.
+- showSub() refuse aussi l'ouverture directe d'un écran interne lorsque le profil n'a pas accès à la rubrique parente.
+- Tests synthétiques des parcours par rôle : 11 groupes réussis, incluant administrateur, postes 1 à 4, membre, compte en attente et compte refusé.
+- Analyse syntaxique JavaScript : aucune erreur.
