@@ -2884,7 +2884,8 @@ function renderDisciples(){
 
 /* ---------- Activités ---------- */
 function renderActivities(){
-  const list = $$('activitiesList');
+  const list = $('activitiesList');
+  const canEdit=canEditModule('activities');
   const L = [...db.acts].sort((a,b) => (b.date||'').localeCompare(a.date||''));
   if (!L.length) {
     list.innerHTML = '<div class="empty">Aucune activité enregistrée.</div>';
@@ -2899,10 +2900,10 @@ function renderActivities(){
       </div>
       <div class="meta">${esc(asmName(a.asm))}${a.resp ? ' · Dirigeant : ' + esc(a.resp) : ''}${a.time ? ' · ' + esc(a.time) : ''}${a.theme ? ' · ' + esc(a.theme) : ''} · Présents ${fr((a.memberIds||[]).length||tot(a))}</div>
       <div class="actions">
-        <button class="btn ghost sm" data-edit-act="${a.id}">✏️</button>
+        ${canEdit ? `<button class="btn ghost sm" data-edit-act="${a.id}">✏️</button>` : ''}
         <button class="btn ghost sm" data-print-act="${a.id}">🖨️</button>
-        ${a.st !== 'validé' ? `<button class="btn sm" data-valid-act="${a.id}">✓ Valider</button>` : ''}
-        <button class="btn danger sm" data-del-act="${a.id}">🗑️</button>
+        ${canEdit && a.st !== 'validé' ? `<button class="btn sm" data-valid-act="${a.id}">✓ Valider</button>` : ''}
+        ${canEdit ? `<button class="btn danger sm" data-del-act="${a.id}">🗑️</button>` : ''}
       </div>
     </div>
   `).join('');
@@ -2931,6 +2932,7 @@ function renderActivities(){
 }
 
 function activityForm(id){
+  if(!canEditModule('activities'))return alert('Saisie réservée au responsable des activités ou à l’administrateur.');
   if (!db.asm.length) { alert("Créez d'abord une assemblée dans « Organisation de la zone »."); return; }
   const a = id ? db.acts.find(x => x.id === id) : { type: '', date: today(), time: '', asm: db.asm[0].id, memberIds: [] };
   const people=db.members.filter(m=>memberAsmId(m)===a.asm);
@@ -4688,6 +4690,7 @@ function saveGuestFollowups(records,asm,date){
 }
 
 function openReportForm(r){
+  if(!canEditModule('reports'))return alert('Saisie réservée aux responsables autorisés ou à l’administrateur.');
   state.editingReportId = r ? r.id : null;
   $$('reportFormTitle').textContent = r ? 'Modifier le compte rendu' : 'Nouveau compte rendu';
   const f = (id,v) => { const el = $$(id); if (el) el.value = v || ''; };
@@ -4748,13 +4751,14 @@ function renderPrayerHours(){
   const L=[...db.prayerHours].filter(x=>(!af||x.asm===af)&&(!mf||x.memberId===mf)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const list=$$('prayerHoursList');if(!list)return;
   if(!L.length){list.innerHTML='<div class="empty">Aucun temps de prière individuelle enregistré pour cette sélection.</div>';}
-  else list.innerHTML=L.map(p=>{const mins=Math.max(0,+p.minutes||0),h=Math.floor(mins/60),m=mins%60;return `<div class="list-item"><div class="top"><b>${esc(memberName(p.memberId))}</b><span class="tag">${h} h ${String(m).padStart(2,'0')} min</span></div><div class="meta">${esc(asmName(p.asm))} · ${fmtDate(p.date)} · Fardeau : ${esc(p.burden||'—')}</div>${p.note?`<div class="meta">${esc(p.note)}</div>`:''}<div class="actions"><button class="btn ghost sm" onclick="editPrayerHour('${p.id}')">✏️ Modifier</button><button class="btn danger sm" onclick="deletePrayerHour('${p.id}')">🗑️ Supprimer</button></div></div>`;}).join('');
+  else list.innerHTML=L.map(p=>{const mins=Math.max(0,+p.minutes||0),h=Math.floor(mins/60),m=mins%60;return `<div class="list-item"><div class="top"><b>${esc(memberName(p.memberId))}</b><span class="tag">${h} h ${String(m).padStart(2,'0')} min</span></div><div class="meta">${esc(asmName(p.asm))} · ${fmtDate(p.date)} · Fardeau : ${esc(p.burden||'—')}</div>${p.note?`<div class="meta">${esc(p.note)}</div>`:''}${canEditModule('prayers')?'<div class="actions"><button class="btn ghost sm" onclick="editPrayerHour(\''+p.id+'\')">✏️ Modifier</button><button class="btn danger sm" onclick="deletePrayerHour(\''+p.id+'\')">🗑️ Supprimer</button></div>':''}</div>`;}).join('');
   const total=L.reduce((n,p)=>n+(+p.minutes||0),0),hours=Math.floor(total/60),mins=total%60;
   const unique=new Set(L.map(p=>p.memberId)).size;
   const summary=$$('prayerHoursSummary');if(summary)summary.innerHTML=`<div class="kp">${kpi('Temps total',hours+' h '+String(mins).padStart(2,'0')+' min')}${kpi('Enregistrements',L.length)}${kpi('Membres concernés',unique)}${kpi('Fardeaux suivis',new Set(L.map(p=>p.burden).filter(Boolean)).size)}</div>`;
   if(asmFilter)asmFilter.onchange=renderPrayerHours;if(memberFilter)memberFilter.onchange=renderPrayerHours;
 }
 function prayerHourForm(id){
+  if(!canEditModule('prayers'))return alert('Modification réservée au responsable des prières ou à l’administrateur.');
   const old=id?db.prayerHours.find(x=>x.id===id):null;
   if(!db.asm.length||!db.members.length)return alert('Ajoutez d’abord une assemblée et ses membres.');
   const asm=old?.asm||db.asm[0].id;
@@ -4792,7 +4796,7 @@ function renderPrayers(){
   const L=[...db.prayers].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const list=$$('prayersList');if(!list)return;
   if(!L.length){list.innerHTML='<div class="empty">Aucune réunion de prière enregistrée.</div>';return;}
-  list.innerHTML=L.map(p=>{const checked=p.presentIds||[],inv=(p.invitesNoms||'').split('\n').filter(x=>x.trim()).length;return `<div class="list-item"><div class="top"><span>${esc(p.lieu||'Réunion de prière')} — ${fmtDate(p.date)}</span><span class="tag">${checked.length+inv} présents</span></div><div class="meta">${esc(asmName(p.asm)||'')} ${p.dirige?'· Dirigé par : '+esc(p.dirige):''}</div><div class="actions"><button class="btn ghost sm" data-view-pray="${p.id}">👁️ Voir</button><button class="btn danger sm" data-del-pray="${p.id}">🗑️</button></div></div>`;}).join('');
+  list.innerHTML=L.map(p=>{const checked=p.presentIds||[],inv=(p.invitesNoms||'').split('\n').filter(x=>x.trim()).length;return `<div class="list-item"><div class="top"><span>${esc(p.lieu||'Réunion de prière')} — ${fmtDate(p.date)}</span><span class="tag">${checked.length+inv} présents</span></div><div class="meta">${esc(asmName(p.asm)||'')} ${p.dirige?'· Dirigé par : '+esc(p.dirige):''}</div><div class="actions"><button class="btn ghost sm" data-view-pray="${p.id}">👁️ Voir</button>${canEditModule('prayers')?'<button class="btn danger sm" data-del-pray="'+p.id+'">🗑️</button>':''}</div></div>`;}).join('');
   list.querySelectorAll('[data-view-pray]').forEach(b=>b.onclick=()=>openPrayerView(b.dataset.viewPray));
   list.querySelectorAll('[data-del-pray]').forEach(b=>b.onclick=()=>{if(!canEditModule('prayers'))return alert('Lecture seule : suppression des réunions non autorisée.');confirmAction('Supprimer cette réunion ?',()=>{db.prayers=db.prayers.filter(x=>x.id!==b.dataset.delPray);persist();renderPrayers();});});
 }
