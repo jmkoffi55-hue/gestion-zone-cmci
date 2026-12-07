@@ -1800,7 +1800,7 @@ async function cloudPullStructure(c){
   (sc.data||[]).forEach(r=>{if(!db.subzones.some(x=>nm(x.n)===nm(r.name)))db.subzones.push({id:lid(subL,r.id),n:r.name});});
   (se.data||[]).forEach(r=>{
     const sub=(sc.data||[]).find(x=>x.id===r.sub_center_id),sz=sub&&db.subzones.find(x=>nm(x.n)===nm(sub.name));
-    const parentId=sz?sz.id:(db.subzones[0]||{}).id;
+    const parentId=sz?sz.id:'';
     if(db.loc.some(x=>nm(x.n)===nm(r.name)&&String(x.subzone||'')===String(parentId||'')))return;
     db.loc.push({id:lid(secL,r.id),n:r.name,subzone:parentId||''});
   });
