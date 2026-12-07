@@ -72,3 +72,8 @@ Contrôle d'accès par poste et analyses (7 décembre 2026)
 - Les analyses sont filtrées par poste ; l'administrateur conserve toutes les vues, dont la vue générale et les finances.
 - Une matrice synthétique de 32 vérifications de visibilité (administrateur, membre et postes 1 à 4) a réussi 32/32.
 - Il s'agit de contrôles d'interface ; les politiques RLS Supabase restent indispensables pour garantir les mêmes périmètres côté serveur.
+
+
+Protection des indicateurs financiers du tableau de bord (7 décembre 2026)
+- Le tableau de bord détaillé reste accessible aux responsables autorisés, mais les soldes globaux et les soldes par assemblée sont réservés à l'administrateur et au poste Finances N°2.
+- Les autres postes conservent les indicateurs d'effectifs et d'activités correspondant à leur mission.
