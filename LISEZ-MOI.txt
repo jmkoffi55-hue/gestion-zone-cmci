@@ -141,3 +141,12 @@ Détection élargie des doublons lors des imports (7 décembre 2026)
 - Tests synthétiques ciblés : 10/10 réussis, y compris les cas qui doivent rester distincts.
 - Analyse syntaxique JavaScript : aucune erreur.
 - Les transactions financières ordinaires et les temps de prière individuels ne sont pas rapprochés automatiquement sur la seule base d'un montant ou d'une durée, afin d'éviter de fusionner des opérations légitimes.
+
+
+Périmètre de synchronisation et séparation des comptes (7 décembre 2026)
+- La synchronisation cloud ne télécharge plus toutes les tables indistinctement : chaque catégorie est filtrée selon le rôle et le poste actif.
+- Les membres ne téléchargent plus les fiches des autres membres ni les données financières globales ; ils ne récupèrent que les rubriques nécessaires au calcul personnel des dons.
+- Les responsables ne récupèrent que les modules autorisés pour leur poste, avec les tables de membres limitées aux postes qui en ont besoin pour le suivi, les présences ou les finances.
+- En cas de changement de compte sur le même navigateur, la base locale du compte précédent est sauvegardée dans un espace propre à ce compte ; la base locale du nouveau compte est restaurée ou initialisée vide.
+- Tests synthétiques du périmètre de lecture : 8/8 profils réussis. Tests de séparation des comptes : 6/6 vérifications réussies. Analyse syntaxique JavaScript : aucune erreur.
+- Les règles RLS Supabase restent indispensables : le filtrage côté navigateur est une protection complémentaire, pas un remplacement de la sécurité serveur.
