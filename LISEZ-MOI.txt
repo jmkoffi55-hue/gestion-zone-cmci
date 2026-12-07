@@ -179,3 +179,10 @@ Points de blocage externes avant validation finale :
 - Authentification Google/Facebook non intégrée : l'application actuelle conserve encore l'inscription/connexion téléphone ou e-mail + mot de passe. La création sécurisée du profil après OAuth dépend du schéma et des déclencheurs Supabase existants, qui ne sont pas présents dans le dépôt.
 - Prévisualisation hébergée indépendante non créée : aucune connexion d'hébergement Vercel n'est disponible dans les outils actuels.
 - Les migrations SQL préparées ne sont pas exécutées sur le projet Supabase.
+
+
+Correctif d’accès à l’espace des dons (7 décembre 2026)
+- L’onglet « Dons à Dieu » n’est plus proposé aux membres : son historique actuel affiche les dons de l’assemblée et n’est pas encore filtré sur le seul compte du membre connecté.
+- L’accès reste réservé à l’administrateur et aux dirigeants N°1/N°2 selon les droits existants. Cela évite toute exposition accidentelle des montants des autres membres.
+- Vérifications synthétiques de l’accès à l’onglet : 7/7 profils conformes. Les deux scripts JavaScript de la page passent l’analyse syntaxique.
+- Version du cache PWA incrémentée pour forcer la mise à jour des installations lors du prochain déploiement.
