@@ -1734,7 +1734,7 @@ function visibleTabs(){return TABS.filter(t=>tabAllowed(t[0]));}
 let _locks=false;
 function applySaveLocks(){if(_locks)return;_locks=true;
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#btnAddMember,#btnSaveReport');if(!b)return;const m=b.id==='btnAddMember'?'members':'reports';if(!canEditModule(m)){e.stopImmediatePropagation();e.preventDefault();alert('Lecture seule : cette saisie n’est pas autorisée pour votre poste.');}},true);
-  const guarded=[['saveActivity','activities'],['deleteActivity','activities'],['saveFinance','finance'],['deleteFinance','finance'],['saveSpecialCollection','finance'],['saveSoul','souls'],['saveBapteme','bapteme'],['savePrayerHour','prayers'],['deletePrayerHour','prayers'],['saveDon','dons'],['delDon','dons'],['saveLoc','structure'],['deleteLoc','structure'],['saveAsm','structure'],['deleteAsm','structure'],['saveSubzone','structure'],['deleteSubzone','structure'],['saveZoneName','structure']];
+  const guarded=[['saveActivity','activities'],['deleteActivity','activities'],['saveFinance','finance'],['deleteFinance','finance'],['saveSpecialCollection','finance'],['saveSoul','souls'],['saveBapteme','bapteme'],['savePrayerHour','prayers'],['deletePrayerHour','prayers'],['saveDon','dons'],['delDon','dons'],['saveZoneSettings','structure'],['saveLoc','structure'],['deleteLoc','structure'],['saveAsm','structure'],['deleteAsm','structure'],['saveSubzone','structure'],['deleteSubzone','structure'],['saveZoneName','structure']];
   guarded.forEach(([f,m])=>{const o=window[f];if(typeof o!=='function')return;window[f]=function(){if(!canEditModule(m)){alert('Lecture seule : cette saisie n’est pas autorisée pour votre poste.');return;}return o.apply(this,arguments);};});
   const childSave=window.saveChild;if(typeof childSave==='function')window.saveChild=function(){if(typeof childCanManage==='function'&&!childCanManage()){alert('Saisie réservée au responsable des enfants ou à l’administrateur.');return;}return childSave.apply(this,arguments);};
   ['decideReg','promoteMember'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;window[f]=function(){if(typeof canValidate!=='function'||!canValidate()){alert('Action réservée à l’administrateur ou au dirigeant N°1.');return;}return o.apply(this,arguments);};});
@@ -2468,7 +2468,7 @@ function renderNav(){
   const grid = $$('homeGrid');
   if (grid) grid.innerHTML = visibleTabs().filter(t => t[0] !== 'home').map(([k,i,l]) =>
     `<button class="home-card${k==='members'?' wide':''}" data-tab="${k}"><span class="ico">${i}</span><span class="tx"><b>${l}</b><small>${TAB_SUB[k]||''}</small></span></button>`
-  ).join('') + `<button class="home-card" data-tab="stats"><span class="ico">📊</span><span class="tx"><b>Tableau de bord détaillé</b><small>Indicateurs et bilan rapide par assemblée</small></span></button>`;
+  ).join('') + (roleCode()==='member'?'':`<button class="home-card" data-tab="stats"><span class="ico">📊</span><span class="tx"><b>Tableau de bord détaillé</b><small>Indicateurs et bilan rapide par assemblée</small></span></button>`);
   if (grid) grid.querySelectorAll('button').forEach(b => { b.onclick = () => go(b.dataset.tab); });
   if (state.tab === 'home') { wrap.hidden = true; nav.innerHTML = ''; return; }
   wrap.hidden = false;
@@ -3076,6 +3076,7 @@ function renderDimes(){
     `).join('');
     list.querySelectorAll('[data-del-dime]').forEach(b => {
       b.onclick = () => {
+        if(!canEditModule('finance'))return alert('Lecture seule : suppression financière non autorisée.');
         confirmAction('Supprimer cet enregistrement ?', () => {
           db.dimes = db.dimes.filter(x => x.id !== b.dataset.delDime);
           persist();
@@ -3362,10 +3363,11 @@ function renderSouls(){
     return `<div class="list-item" data-soul-card="${esc(x.id)}"><div class="top"><b>${esc(x.name)}</b><span class="tag">${esc(x.stage||'—')}</span></div><div class="meta">${esc(asmName(x.asm))} · Contact : ${fmtDate(x.date)} · Étape : ${fmtDate(x.stageDate)}${x.invitedBy?' · Invité par '+esc(x.invitedBy):''}</div><div class="meta">Étapes reçues : ${esc(ministryText)}</div><div class="meta">Présences dominicales enregistrées (${sundays.length}) : ${sundays.map(fmtDate).join(', ')||'aucune'}</div>${x.notes?`<p>${esc(x.notes)}</p>`:''}<div class="row" style="align-items:end;gap:8px"><div><label>Ajouter une présence du dimanche</label><input type="date" data-soul-att-date value="${today()}"></div><div><button class="btn ghost sm" data-soul-attendance="${esc(x.id)}">＋ Enregistrer présence</button></div></div><div class="actions"><button class="btn ghost sm" data-soul-edit="${esc(x.id)}">Modifier</button><button class="btn danger sm" data-soul-del="${esc(x.id)}">Supprimer</button></div></div>`;
   }).join(''):'<div class="empty">Aucune fiche pour ces filtres et cette période.</div>';
   $$('soulsList').querySelectorAll('[data-soul-edit]').forEach(b=>b.onclick=()=>editSoul(b.dataset.soulEdit));
-  $$('soulsList').querySelectorAll('[data-soul-del]').forEach(b=>b.onclick=()=>confirmAction('Supprimer cette fiche de suivi ?',()=>{db.souls=db.souls.filter(x=>x.id!==b.dataset.soulDel);persist();renderSouls();}));
+  $('soulsList').querySelectorAll('[data-soul-del]').forEach(b=>b.onclick=()=>{if(!canEditModule('souls'))return alert('Lecture seule : suppression des fiches d’âmes non autorisée.');confirmAction('Supprimer cette fiche de suivi ?',()=>{db.souls=db.souls.filter(x=>x.id!==b.dataset.soulDel);persist();renderSouls();});});
   $$('soulsList').querySelectorAll('[data-soul-attendance]').forEach(b=>b.onclick=()=>recordSoulSundayAttendance(b.dataset.soulAttendance,b.closest('[data-soul-card]')?.querySelector('[data-soul-att-date]')?.value));
 }
 function recordSoulSundayAttendance(id,date){
+  if(!canEditModule('souls'))return alert('Lecture seule : enregistrement des présences non autorisé.');
   const soul=db.souls.find(x=>x.id===id);if(!soul)return;
   if(!date)return alert('Choisissez la date du culte.');
   const d=new Date(date+'T12:00:00Z');if(d.getUTCDay()!==0)return alert('La date choisie n’est pas un dimanche.');
@@ -4739,7 +4741,7 @@ function renderPrayers(){
   if(!L.length){list.innerHTML='<div class="empty">Aucune réunion de prière enregistrée.</div>';return;}
   list.innerHTML=L.map(p=>{const checked=p.presentIds||[],inv=(p.invitesNoms||'').split('\n').filter(x=>x.trim()).length;return `<div class="list-item"><div class="top"><span>${esc(p.lieu||'Réunion de prière')} — ${fmtDate(p.date)}</span><span class="tag">${checked.length+inv} présents</span></div><div class="meta">${esc(asmName(p.asm)||'')} ${p.dirige?'· Dirigé par : '+esc(p.dirige):''}</div><div class="actions"><button class="btn ghost sm" data-view-pray="${p.id}">👁️ Voir</button><button class="btn danger sm" data-del-pray="${p.id}">🗑️</button></div></div>`;}).join('');
   list.querySelectorAll('[data-view-pray]').forEach(b=>b.onclick=()=>openPrayerView(b.dataset.viewPray));
-  list.querySelectorAll('[data-del-pray]').forEach(b=>b.onclick=()=>confirmAction('Supprimer cette réunion ?',()=>{db.prayers=db.prayers.filter(x=>x.id!==b.dataset.delPray);persist();renderPrayers();}));
+  list.querySelectorAll('[data-del-pray]').forEach(b=>b.onclick=()=>{if(!canEditModule('prayers'))return alert('Lecture seule : suppression des réunions non autorisée.');confirmAction('Supprimer cette réunion ?',()=>{db.prayers=db.prayers.filter(x=>x.id!==b.dataset.delPray);persist();renderPrayers();});});
 }
 
 function openPrayerView(id){
@@ -5513,6 +5515,7 @@ document.addEventListener('click',function(e){
   const t=e.target.closest&&e.target.closest('#bmSeg button,#btnSaveBm,#btnCancelBm,#btnPrintBapteme,[data-bm-edit],[data-bm-del]'); if(!t)return;
   if(t.dataset.bmk){window.__bmKind=t.dataset.bmk;bmResetForm();renderBapteme();return;}
   if(t.id==='btnSaveBm')return saveBapteme();
+  if(t.dataset.bmDel&&!canEditModule('bapteme')){e.stopImmediatePropagation();e.preventDefault();return alert('Lecture seule : suppression des fiches de baptême non autorisée.');}
   if(t.id==='btnCancelBm'){bmResetForm();return;}
   if(t.id==='btnPrintBapteme'){
     const tbl=$$('bmPrintTable'); if(!tbl||!tbl.innerHTML)return;
