@@ -4313,17 +4313,19 @@ function importMembers(input){
       if(t[0]==='['||t[0]==='{'){ arr=JSON.parse(t); if(!Array.isArray(arr)) arr=arr.members||arr.db?.members||arr.data?.members||[]; }
       else arr=parseMembersCSV(t);
       if(!Array.isArray(arr)) throw new Error('Liste invalide');
-      let n=0,d=0; const createdAsm=[],stagedMembers=[];
+      let n=0,d=0,unresolved=0; const missingAssemblies=new Set(),stagedMembers=[];
       arr.forEach(src=>{
         if(!src||!(src.nom||src.name||src.Nom)) return;
         const m={...src,nom:src.nom||src.name||src.Nom,pre:src.pre||src.prenoms||src.prenom||'',code:src.code||'',tel:src.tel||src.telephone||'',asm:src.asm||src.assemblee||'',fd:src.fd||src.faiseur||'',fdTel:src.fdTel||src.fd_tel||''};
         if(db.members.some(x=>(m.id&&x.id===m.id)||(m.code&&importNormText(m.code)===importNormText(x.code)))) {d++;return;}
         if(importFindDuplicate('members',m,db.members,stagedMembers)){d++;return;}
-        if(m.asm&&!db.asm.some(a=>a.id===m.asm)){ let aid=asmIdFor(m.asm); if(!aid){ const lbl=String(m.asm).trim(); const na={id:uid(),n:lbl,loc:''}; db.asm.push(na); aid=na.id; createdAsm.push(lbl);} m.asm=aid; }
+        if(m.asm&&!db.asm.some(a=>a.id===m.asm)){const aid=asmIdFor(m.asm);if(!aid){unresolved++;missingAssemblies.add(String(m.asm).trim());return;}m.asm=aid;}
         const birthDate=m.birthDate||m.dateNaissance||m.date_naissance||m.dateNaissanceMembre||''; const sex=getMemberSex(m); const normalized=Object.assign({id:'m_'+uid(),code:'',nom:'',pre:'',cat:'Adultes',tel:'',conv:'',integration:'',asm:(db.asm[0]||{}).id||'',fd:'',fdTel:'',hist:[]},m,{birthDate,cat:categoryFromBirthDate(birthDate)||m.cat||'Adultes',sex,asm:m.asm||(db.asm[0]||{}).id||''}); db.members.push(normalized);stagedMembers.push(normalized);
         n++;
       });
-      persist(); toast('✓ '+n+' membre(s) ajouté(s), '+d+' doublon(s) écarté(s), '+(arr.length-n-d)+' ligne(s) ignorée(s)'+(createdAsm.length?' — assemblée(s) créée(s) : '+[...new Set(createdAsm)].join(', '):''),6000); go('members-list');
+      persist(); toast('✓ '+n+' membre(s) ajouté(s), '+d+' doublon(s) écarté(s), '+unresolved+' assemblée(s) non reconnue(s)',6000);
+      if(missingAssemblies.size)alert('Certains membres n’ont pas été importés car leur assemblée est inconnue. Importez d’abord la structure ou corrigez les noms :\n\n'+[...missingAssemblies].slice(0,15).join('\n'));
+      go('members-list');
     }catch(err){ alert('Fichier invalide. Formats acceptés : JSON ou CSV avec une colonne nom.'); }
   };
   r.readAsText(f); input.value='';
