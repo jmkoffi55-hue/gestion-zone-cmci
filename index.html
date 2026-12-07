@@ -4210,7 +4210,12 @@ function applyImport(){
               if(choice==='incoming' && x[field]!==undefined && x[field]!== '') duplicateCase.existing[field]=field==='asm'?(idMaps.asm.get(String(x[field]))||x[field]):x[field];
             });
             duplicateCase.existing.hist=duplicateCase.existing.hist||[];
-            if(x.hist&&Array.isArray(x.hist)) duplicateCase.existing.hist=[...duplicateCase.existing.hist,...x.hist];
+            if(x.hist&&Array.isArray(x.hist)){
+              const known=new Set(duplicateCase.existing.hist.map(h=>JSON.stringify(h)));
+              x.hist.forEach(h=>{const key=JSON.stringify(h);if(!known.has(key)){duplicateCase.existing.hist.push(h);known.add(key);}});
+            }
+          }else if(c==='gifts'||c==='giftTotals'){
+            if(Number(x.u||0)>Number(duplicateCase.existing.u||0)) Object.assign(duplicateCase.existing,x,{id:duplicateCase.existing.id});
           }
           D++;S++;return;
         }
