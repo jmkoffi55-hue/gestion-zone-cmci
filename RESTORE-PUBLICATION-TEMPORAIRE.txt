@@ -1,3 +1,4 @@
 Fichier technique temporaire de restauration de la publication GitHub Pages.
 Contenu applicatif identique à la branche main du 7 décembre 2026.
 Ce fichier peut être supprimé après confirmation du déploiement.
+Déclencheur de reconstruction Pages depuis le contenu de main.
