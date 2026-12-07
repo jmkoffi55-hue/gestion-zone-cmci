@@ -4322,10 +4322,16 @@ function validateImportPayload(j){
     ['giftTotals','asm','asm','total des dons rattaché à une assemblée inconnue'],
     ['souls','asm','asm','suivi d’âme rattaché à une assemblée inconnue'],
     ['souls','destAsm','asm','assemblée de destination inconnue'],
+    ['souls','destinationAssembly','asm','assemblée de destination inconnue'],
+    ['souls','destination_assembly_id','asm','assemblée de destination inconnue'],
     ['acts','asm','asm','activité rattachée à une assemblée inconnue'],
     ['fin','asm','asm','opération financière rattachée à une assemblée inconnue'],
     ['dimes','asm','asm','dîme rattachée à une assemblée inconnue'],
-    ['specialCollections','asm','asm','collecte spéciale rattachée à une assemblée inconnue']
+    ['specialCollections','asm','asm','collecte spéciale rattachée à une assemblée inconnue'],
+    ['reports','asm','asm','compte rendu rattaché à une assemblée inconnue'],
+    ['prayers','asm','asm','réunion de prière rattachée à une assemblée inconnue'],
+    ['prayerHours','asm','asm','temps de prière rattaché à une assemblée inconnue'],
+    ['baptemes','asm','asm','baptême ou brisement rattaché à une assemblée inconnue']
   ];
   relations.forEach(([category,field,target,message])=>{
     (Array.isArray(j[category])?j[category]:[]).forEach((x,i)=>{
@@ -4369,7 +4375,7 @@ function applyImport(){
       let target=null;
       if(key==='subzone') target='subzones';
       else if(key==='loc') target='loc';
-      else if(key==='asm'||key==='destAsm') target='asm';
+      else if(key==='asm'||key==='destAsm'||key==='destinationAssembly'||key==='destination_assembly_id') target='asm';
       else if(key==='memberId'||key==='member_id') target='members';
       else if(key==='rubricId') target='offerRubrics';
       if(target && raw!==null && raw!==undefined){
