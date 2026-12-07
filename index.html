@@ -1785,6 +1785,15 @@ async function loadProfile(){
   // Le profil local ne doit jamais survivre à un changement de compte ou à une erreur réseau.
   localStorage.removeItem('sz_profile');
   try{const c=cloud(),{data:{session}}=await c.auth.getSession();if(!session)return;
+    // Isole les données locales entre les comptes qui utilisent le même navigateur.
+    const activeUser=localStorage.getItem('sz_active_user_id'),nextUser=String(session.user.id||'');
+    if(activeUser&&nextUser&&activeUser!==nextUser){
+      const currentData=localStorage.getItem(STORAGE_KEY);if(currentData)localStorage.setItem(STORAGE_KEY+'_user_'+activeUser,currentData);
+      const savedData=localStorage.getItem(STORAGE_KEY+'_user_'+nextUser);
+      try{db=savedData?JSON.parse(savedData):emptyDB();}catch(e){db=emptyDB();}
+      ensureShape();persist();
+    }
+    if(nextUser)localStorage.setItem('sz_active_user_id',nextUser);
     const {data:p,error}=await c.from('app_profiles').select('role,assembly_id,full_name,level,post,unit_id,status').eq('user_id',session.user.id).maybeSingle();if(error)throw error;
     if(!p)return;
     let localAsm=null;const aid=(p.role==='member'||p.level==='assembly'||!p.level)?(p.unit_id||p.assembly_id):null;
