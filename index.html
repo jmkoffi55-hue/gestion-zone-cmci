@@ -1760,7 +1760,7 @@ function currentProfile(){try{const p=JSON.parse(localStorage.getItem('sz_profil
   else if(p.role==='assembly'){p.role='leader';p.post=1;p.level='assembly';}
   else if(p.role==='zone'){p.role='leader';p.post=1;p.level='zone';}
   return p;}catch(e){return null;}}
-function roleCode(){const p=currentProfile();if(!p)return 'none';if(p.status==='pending'||p.status==='rejected')return p.status;return p.role==='admin'?'admin':(p.role==='member'?'member':'leader');}
+function roleCode(){const p=currentProfile();if(!p)return 'none';if(p.status==='pending'||p.status==='rejected')return p.status;if(p.role==='admin')return 'admin';if(p.role==='member')return 'member';if(p.role==='leader')return 'leader';return 'none';}
 function roleLabel(){const p=currentProfile();if(!p)return '';if(p.role==='member')return ' · Membre';return ' · '+(p.role==='admin'?'Administrateur':(POSTS[p.post]||'')+' — '+(LEVELS[p.level]||''));}
 const EDIT_POSTS={members:[3,4],souls:[3],bapteme:[3],reports:[1,3],activities:[1],prayers:[1],finance:[2],dons:[2]};
 function profileCanAct(p){return !!p&&p.status!=='pending'&&p.status!=='rejected';}
