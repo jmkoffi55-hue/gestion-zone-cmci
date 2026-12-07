@@ -4119,7 +4119,12 @@ function applyImport(){
   const integrityErrors=validateImportPayload(j);
   if(integrityErrors.length) return alert('Importation bloquée : incohérences de rattachement détectées.\\n\\n'+integrityErrors.slice(0,12).map(x=>'• '+x).join('\\n')+(integrityErrors.length>12?'\\n… et '+(integrityErrors.length-12)+' autre(s).':''));
   const unsupportedMerge=state.importDuplicateCases.some((c,i)=>state.importDuplicateDecisions[i]==='merge' && c.category!=='members');
-  if(unsupportedMerge) return alert('Rapprochement structurel non disponible dans cette étape. Pour éviter de casser les rattachements, choisissez « conserver les deux » ou annulez l’importation pour examiner la structure.');
+  if(unsupportedMerge) return alert('Rapprochement des structures non disponible dans cette étape. Pour préserver les rattachements, choisissez « conserver les deux » ou annulez l’importation.');
+  const memberMergeWithLinks=state.importDuplicateCases.some((c,i)=>{
+    if(c.category!=='members'||state.importDuplicateDecisions[i]!=='merge'||!c.incoming.id||String(c.incoming.id)===String(c.existing.id)) return false;
+    return ['souls','acts','fin','dimes','specialCollections','reports','prayers','prayerHours','baptemes'].some(cat=>(Array.isArray(j[cat])?j[cat]:[]).some(row=>row&&Object.values(row).some(v=>String(v)===String(c.incoming.id))));
+  });
+  if(memberMergeWithLinks) return alert('Rapprochement bloqué : des données importées semblent référencer l’identifiant de ce membre. Pour ne pas perdre leurs liens, choisissez provisoirement « conserver les deux ». Le transfert automatique des rattachements sera ajouté dans une prochaine étape.');
   db.prayerHours=db.prayerHours||[];db.baptemes=db.baptemes||[];
   let N=0,K=0,D=0,S=0;
   const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes'];
