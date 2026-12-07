@@ -126,3 +126,10 @@ Contrôle des actions en lecture seule (7 décembre 2026)
 - Tests de rendu synthétiques : 6/6 cas réussis pour les postes en lecture seule et les postes autorisés.
 - Analyse syntaxique JavaScript : aucune erreur.
 - Des identifiants HTML réutilisés dans des fenêtres de saisie dynamiques ont été repérés ; ils sont générés dans des fenêtres distinctes, et les deux doublons de listes simultanément présentes (visiteurs et dons) restent corrigés.
+
+
+Contrôle des rôles inconnus (7 décembre 2026)
+- roleCode() ne transforme plus automatiquement tout rôle non membre et non administrateur en dirigeant.
+- Seuls les rôles admin, member et leader (ainsi que les anciens rôles explicitement normalisés) obtiennent un profil actif ; les rôles inconnus sont refusés.
+- Tests synthétiques des rôles et anciens profils : 11/11 réussis.
+- Analyse syntaxique JavaScript : aucune erreur.
