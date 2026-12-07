@@ -3728,6 +3728,25 @@ function importFindDuplicate(c,x,existing,staged,source){
     if(x.asm&&x.date&&x.memberId) for(const y of [...existing,...staged]) if(String(x.date)===String(y.date)&&importSameAssembly(x.asm,y.asm,source)&&importSameMember(x.memberId,y.memberId,source)) return {record:y,reason:'même membre, même assemblée et même date'};
   }else if(c==='giftTotals'){
     for(const y of [...existing,...staged]) if(String(x.date||'')===String(y.date||'')&&importSameAssembly(x.asm,y.asm,source)) return {record:y,reason:'même assemblée et même date'};
+  }else if(c==='reports'){
+    for(const y of [...existing,...staged]) if(x.date&&String(x.date).slice(0,10)===String(y.date||'').slice(0,10)&&importSameAssembly(x.asm,y.asm,source)) return {record:y,reason:'compte rendu déjà présent pour cette assemblée et cette date'};
+  }else if(c==='acts'){
+    const type=importNormText(x.type),time=String(x.time||'');
+    if(type&&x.date&&x.asm) for(const y of [...existing,...staged]) if(importNormText(y.type)===type&&String(x.date).slice(0,10)===String(y.date||'').slice(0,10)&&String(y.time||'')===time&&importSameAssembly(x.asm,y.asm,source)) return {record:y,reason:'même activité, même assemblée, même date et même heure'};
+  }else if(c==='prayers'){
+    const place=importNormText(x.lieu||x.dirige);
+    if(place&&x.date&&x.asm) for(const y of [...existing,...staged]) if(importNormText(y.lieu||y.dirige)===place&&String(x.date).slice(0,10)===String(y.date||'').slice(0,10)&&importSameAssembly(x.asm,y.asm,source)) return {record:y,reason:'même réunion de prière, même assemblée et même date'};
+  }else if(c==='dimes'){
+    if(x.date&&x.asm&&x.memberId) for(const y of [...existing,...staged]) if(String(x.date).slice(0,10)===String(y.date||'').slice(0,10)&&importSameAssembly(x.asm,y.asm,source)&&importSameMember(x.memberId,y.memberId,source)) return {record:y,reason:'même membre, même assemblée et même date pour la dîme'};
+  }else if(c==='specialCollections'){
+    const title=importNormText(x.title);
+    if(title&&x.date&&x.asm) for(const y of [...existing,...staged]) if(importNormText(y.title)===title&&String(x.date).slice(0,10)===String(y.date||'').slice(0,10)&&importSameAssembly(x.asm,y.asm,source)) return {record:y,reason:'même collecte spéciale, même assemblée et même date'};
+  }else if(c==='souls'){
+    const name=importNormText(x.name),stage=importNormText(x.stage);
+    if(name&&x.date&&x.asm) for(const y of [...existing,...staged]) if(importNormText(y.name)===name&&importNormText(y.stage)===stage&&String(x.date).slice(0,10)===String(y.date||'').slice(0,10)&&importSameAssembly(x.asm,y.asm,source)) return {record:y,reason:'même personne, même étape, même assemblée et même date'};
+  }else if(c==='baptemes'){
+    const b=importNormText(x.baptises),l=importNormText(x.brisement);
+    if(x.date&&x.asm&&(b||l)) for(const y of [...existing,...staged]) if(String(x.date).slice(0,10)===String(y.date||'').slice(0,10)&&importSameAssembly(x.asm,y.asm,source)&&((b&&b===importNormText(y.baptises))||(l&&l===importNormText(y.brisement)))) return {record:y,reason:'même liste de baptême ou de brisement, même assemblée et même date'};
   }else if(['subzones','loc','asm','offerRubrics'].includes(c)){
     const key=importNormText(importNameOf(c,x));
     if(key) for(const y of [...existing,...staged]){
