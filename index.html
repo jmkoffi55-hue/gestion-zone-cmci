@@ -1769,6 +1769,7 @@ function can(w){const p=currentProfile();if(!profileCanAct(p))return false;if(p.
 const TABLE_MODULE={members:'members',souls:'souls',baptemes:'bapteme',reports:'reports',acts:'activities',prayers:'prayers',prayerHours:'prayers',fastingCampaigns:'prayers',fin:'finance',dimes:'finance',specialCollections:'finance',gifts:'dons',giftTotals:'dons'};
 const CLOUD_READ_POSTS={members:[1,2,3,4],souls:[3],acts:[1,3],reports:[1,3],prayers:[1,3],prayerHours:[1,2],fin:[2],dimes:[2],specialCollections:[2],offerRubrics:[1,2,3,4],baptemes:[3],fastingCampaigns:[1,2],gifts:[1,2],giftTotals:[1,2]};
 function canReadCloudKey(k){const p=currentProfile();if(!profileCanAct(p))return false;if(p.role==='admin')return true;if(p.role==='member')return k==='offerRubrics';if(p.role!=='leader')return false;return (CLOUD_READ_POSTS[k]||[]).includes(Number(p.post));}
+function clearOutOfScopeCloudData(){if(!db)return;let changed=false;for(const [key] of CLOUD_TABLES){if(!canReadCloudKey(key)&&Array.isArray(db[key])&&db[key].length){db[key]=[];changed=true;}}if(!canReadCloudKey('fastingCampaigns')&&localStorage.getItem('jeune_ahoue_v1'))localStorage.removeItem('jeune_ahoue_v1');if(changed)persist();}
 function canWriteKey(k){return canEditModule(TABLE_MODULE[k]||'structure');}
 const TAB_PARENT={disciples:'members','members-list':'members','members-follow':'members','member-form':'members',activities:'rencontres',reports:'rencontres',prayers:'rencontres','report-form':'rencontres','report-view':'rencontres','prayer-form':'rencontres','prayer-view':'rencontres','prayer-hours':'finance',jeune:'finance'};
 function tabAllowed(t){const parent=TAB_PARENT[t];if(parent)return tabAllowed(parent);const r=roleCode(),p=currentProfile();if(r==='admin'||t==='home')return true;if(t==='community')return ['member','leader'].includes(r);if(t==='dons')return r==='member'||(r==='leader'&&can('giftsView'));if(r!=='leader')return false;const post=Number(p?.post);if(t==='stats')return true;if(t==='children')return post===4;if(t==='bilan')return [1,3,4].includes(post);if(t==='members')return [3,4].includes(post);if(t==='rencontres')return [1,3].includes(post);if(t==='souls'||t==='bapteme')return post===3;if(t==='finance')return post===2;if(t==='inscr')return canValidate();if(t==='structure')return canEditModule('structure');if(t==='analysis')return [1,2,3].includes(post);if(t==='transfer')return false;return false;}
@@ -1789,6 +1790,8 @@ async function loadProfile(){
     const activeUser=localStorage.getItem('sz_active_user_id'),nextUser=String(session.user.id||'');
     if(activeUser&&nextUser&&activeUser!==nextUser){
       const currentData=localStorage.getItem(STORAGE_KEY);if(currentData)localStorage.setItem(STORAGE_KEY+'_user_'+activeUser,currentData);
+      const currentFasting=localStorage.getItem('jeune_ahoue_v1');if(currentFasting)localStorage.setItem('jeune_ahoue_v1_user_'+activeUser,currentFasting);
+      const nextFasting=localStorage.getItem('jeune_ahoue_v1_user_'+nextUser);if(nextFasting)localStorage.setItem('jeune_ahoue_v1',nextFasting);else localStorage.removeItem('jeune_ahoue_v1');
       const savedData=localStorage.getItem(STORAGE_KEY+'_user_'+nextUser);
       try{db=savedData?JSON.parse(savedData):emptyDB();}catch(e){db=emptyDB();}
       ensureShape();persist();
@@ -1821,6 +1824,7 @@ async function loadProfile(){
       localAsm=hit?.id||null;
     }
     localStorage.setItem('sz_profile',JSON.stringify({status:p.status||'approved',role:p.role,post:p.post,level:p.level,name:p.full_name||'',unitId:p.unit_id||null,assemblyId:p.assembly_id||null,localAsm}));
+    clearOutOfScopeCloudData();
   }catch(e){localStorage.removeItem('sz_profile');console.warn('Profil',e);}
 }
 function applyRoleUI(){if(!tabAllowed(state.tab))state.tab='home';renderNav();document.querySelectorAll('.adm-only').forEach(e=>{e.hidden=roleCode()!=='admin';});}
