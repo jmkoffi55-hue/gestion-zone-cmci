@@ -1,14 +1,41 @@
-SUIVI DE ZONE CMCI – PACK DE PREPARATION
+SUIVI DE ZONE CMCI — DOSSIER DE PERFECTIONNEMENT GLOBAL
 
-Contenu : index.html (V17 adaptée), manifest.webmanifest, sw.js, icônes SVG.
+Branche de travail : perfectionnement-global-2026-12
+Dépôt : jmkoffi55-hue/gestion-zone-cmci
 
-IMPORTANT :
-- Le fichier V17 original n’a pas été modifié.
-- Le client utilise uniquement la clé publique Supabase publishable. Aucune clé secrète/service_role n’est incluse.
-- L’application conserve les données locales dans le navigateur et tente de synchroniser les enregistrements avec Supabase.
-- La synchronisation complète doit être validée avec un compte de test et des tests de création/modification/suppression avant diffusion à tous les utilisateurs.
-- La copie locale existante est sauvegardée dans localStorage sous la clé suivi_zone_migration_backup_v17 avant le remplacement par les données centrales.
-- La suppression distante des enregistrements supprimés localement n’est pas encore automatisée dans cette version.
-- La disponibilité hors ligne concerne l’interface et les données déjà chargées ; une première connexion internet est requise pour s’authentifier et charger la base.
+CONTENU
+- index.html : application web complète.
+- manifest.webmanifest : paramètres d'installation PWA.
+- sw.js : cache et fonctionnement hors connexion de l'interface.
+- icons/ : icônes de l'application.
+- supabase-membres-perimetre-lecture.sql : migration préparatoire pour autoriser la lecture des données de leur assemblée aux membres approuvés.
 
-Déploiement GitHub Pages : téléverser le contenu de ce dossier à la racine du dépôt gestion-zone-cmci.
+DONNÉES ET STOCKAGE
+- Les données locales sont conservées dans le navigateur (localStorage et IndexedDB).
+- L'application peut importer plusieurs formats issus des versions précédentes et contrôle les doublons et les références entre enregistrements.
+- La synchronisation centrale utilise la clé publique Supabase (publishable/anon), jamais une clé service_role.
+- Les règles RLS Supabase restent indispensables : les contrôles d'interface ne remplacent jamais la sécurité côté serveur.
+
+AUTHENTIFICATION
+- Le parcours existant par téléphone/e-mail et mot de passe est encore présent dans cette version.
+- La connexion Google et Facebook n'est pas encore activée. Elle exige l'activation des fournisseurs et la configuration OAuth dans Supabase, ainsi qu'un parcours d'inscription qui rattache les nouveaux comptes à une assemblée avant validation.
+- Les inscriptions des membres sont soumises à validation.
+
+MIGRATION SQL
+- Le fichier supabase-membres-perimetre-lecture.sql est préparatoire et n'a pas été exécuté sur le projet Supabase.
+- Vérifier les politiques RLS et le schéma effectif avant toute exécution.
+- Ne pas exécuter ce script sur une base de production sans revue préalable.
+
+PUBLICATION
+- Cette branche est une branche de développement et n'est pas la branche GitHub Pages de production.
+- La branche main et la base Supabase n'ont pas été modifiées par ce travail.
+- La publication finale doit intervenir après les essais fonctionnels des rôles, des inscriptions, de la synchronisation et des imports.
+
+TESTS DÉJÀ EFFECTUÉS SUR LE CODE
+- Analyse syntaxique du script JavaScript embarqué.
+- Test synthétique du rapprochement hiérarchique des sous-centres, secteurs et assemblées portant des noms identiques.
+- Vérification statique des contrôles de rôle et des garde-fous de synchronisation.
+
+LIMITES DES TESTS
+- Aucun test réel de connexion Supabase, d'écriture distante, de politique RLS ou d'OAuth n'a été effectué dans cette session.
+- La compatibilité hors connexion doit être vérifiée sur un appareil après publication d'une version de test.
