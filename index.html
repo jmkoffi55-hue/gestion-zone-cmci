@@ -3570,21 +3570,38 @@ function importNameOf(c,x){
   if(c==='members') return [x.nom||x.name||'',x.pre||x.prenoms||x.prenom||''].filter(Boolean).join(' ');
   return x.n||x.name||x.nom||'';
 }
-function importFindDuplicate(c,x,existing,staged){
+function importParentPath(c,x,source){
+  const find=(category,id)=>((source&&source[category])||[]).find(v=>String(v.id)===String(id))||((db[category]||[]).find(v=>String(v.id)===String(id)));
+  if(c==='loc'){
+    const p=find('subzones',x.subzone);return importNormText(p&&importNameOf('subzones',p));
+  }
+  if(c==='asm'){
+    const p=find('loc',x.loc);if(!p)return '';
+    const z=find('subzones',p.subzone);
+    return importNormText(importNameOf('loc',p))+'|'+importNormText(z&&importNameOf('subzones',z));
+  }
+  return '';
+}
+function importFindDuplicate(c,x,existing,staged,source){
   if(c==='members'){
     for(const y of [...existing,...staged]){
       if(x.id && y.id===x.id) continue;
       const hit=importMemberDuplicate(x,y);
       if(hit) return {record:y,reason:hit.reason};
     }
+  }else if(c==='gifts'){
+    const key=[x.asm,x.date,x.memberId].map(v=>String(v||'')).join('|');
+    if(key.replace(/\\|/g,'')) for(const y of [...existing,...staged]) if([y.asm,y.date,y.memberId].map(v=>String(v||'')).join('|')===key) return {record:y,reason:'même membre, même assemblée et même date'};
+  }else if(c==='giftTotals'){
+    for(const y of [...existing,...staged]) if(String(x.asm||'')===String(y.asm||'')&&String(x.date||'')===String(y.date||'')) return {record:y,reason:'même assemblée et même date'};
   }else if(['subzones','loc','asm','offerRubrics'].includes(c)){
     const key=importNormText(importNameOf(c,x));
     if(key) for(const y of [...existing,...staged]){
       if(x.id && y.id===x.id) continue;
       if(importNormText(importNameOf(c,y))!==key) continue;
       // Les secteurs et assemblées ne sont comparés qu'à l'intérieur de leur parent.
-      if(c==='loc' && String(x.subzone||'')!==String(y.subzone||'')) continue;
-      if(c==='asm' && String(x.loc||'')!==String(y.loc||'')) continue;
+      if(c==='loc' && String(x.subzone||'')!==String(y.subzone||'') && importParentPath(c,x,source)!==importParentPath(c,y,null)) continue;
+      if(c==='asm' && String(x.loc||'')!==String(y.loc||'') && importParentPath(c,x,source)!==importParentPath(c,y,null)) continue;
       return {record:y,reason:c==='loc'?'même nom dans le même sous-centre':c==='asm'?'même nom dans le même secteur':'même nom de structure'};
     }
   }
@@ -3601,7 +3618,7 @@ function analyzeImportCategory(c,items){
       else k++;
       return;
     }
-    const duplicate=importFindDuplicate(c,x,db[c]||[],staged);
+    const duplicate=importFindDuplicate(c,x,db[c]||[],staged,state.importData);
     if(duplicate){
       d++;details.push(importNameOf(c,x)+' — '+duplicate.reason);
       state.importDuplicateCases.push({category:c,incoming:x,existing:duplicate.record,reason:duplicate.reason});
@@ -3621,7 +3638,7 @@ function setImportMergeField(i,field,value){
   state.importMergeFields[i][field]=value;
 }
 function renderImportPreview(){
-  const N = { subzones:'Sous-centres', loc:'Secteurs', asm:'Assemblées', members:'Membres', souls:'Suivi des âmes', acts:'Activités', fin:'Finances', dimes:'Dîmes', offerRubrics:'Rubriques communes d’offrandes', specialCollections:'Collectes spéciales', reports:'Comptes rendus', prayers:'Anciennes réunions de prière', prayerHours:'Temps de prière individuelle', baptemes:'Baptêmes et brisements de liens' };
+  const N = { subzones:'Sous-centres', loc:'Secteurs', asm:'Assemblées', members:'Membres', souls:'Suivi des âmes', acts:'Activités', fin:'Finances', dimes:'Dîmes', offerRubrics:'Rubriques communes d’offrandes', specialCollections:'Collectes spéciales', reports:'Comptes rendus', prayers:'Anciennes réunions de prière', prayerHours:'Temps de prière individuelle', baptemes:'Baptêmes et brisements de liens', gifts:'Dons à Dieu', giftTotals:'Totaux des dons à Dieu' };
   const el = $$('importPreview');
   if (!state.importPreview) { el.innerHTML = ''; return; }
   const duplicateDetails=state.importPreview.flatMap(x=>(x[5]||[]).map(v=>'<li>'+esc(v)+'</li>'));
@@ -3975,7 +3992,8 @@ function bindMainEvents(){
       { app: 'suivi-zone', schema: 4, zone: db.zone, date: today(), subzones: db.subzones, loc: db.loc, offerRubrics: db.offerRubrics || [],
         souls: db.souls.filter(x => s === '*' || x.asm === s || x.destAsm === s), asm: db.asm.filter(a => s === '*' || a.id === s),
         members: db.members.filter(f), acts: db.acts.filter(f), fin: db.fin.filter(f),
-        dimes: db.dimes.filter(f), specialCollections: (db.specialCollections||[]).filter(f), reports: db.reports.filter(f), prayers: db.prayers.filter(f), prayerHours: (db.prayerHours||[]).filter(f), baptemes: (db.baptemes||[]).filter(f) });
+        dimes: db.dimes.filter(f), specialCollections: (db.specialCollections||[]).filter(f), reports: db.reports.filter(f), prayers: db.prayers.filter(f), prayerHours: (db.prayerHours||[]).filter(f), baptemes: (db.baptemes||[]).filter(f),
+        gifts: (db.gifts||[]).filter(f), giftTotals: (db.giftTotals||[]).filter(f) });
     toast('✓ Fichier de transfert exporté');
   };
   function selectedTransferMembers(){const a=$$('xAsm').value;return db.members.filter(m=>a==='*'||m.asm===a);}
@@ -3995,7 +4013,7 @@ function bindMainEvents(){
         if (j.app !== 'suivi-zone' || ![1,2,3,4].includes(j.schema)) throw 0;
         state.importData = j;
         state.importDuplicateCases=[];state.importDuplicateDecisions={};state.importMergeFields={};
-        const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes'];
+        const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'];
         state.importPreview = categories.map(c => analyzeImportCategory(c,j[c]));
         renderImportPreview();
       } catch(err) { alert('Fichier non reconnu.'); }
@@ -4079,7 +4097,7 @@ function saveAsm(id){
 }
 function validateImportPayload(j){
   const errors=[];
-  const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes'];
+  const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'];
   const labels={subzones:'sous-centre',loc:'secteur',asm:'assemblée',members:'membre',souls:'suivi des âmes',acts:'activité',fin:'opération financière',dimes:'dîme',specialCollections:'collecte spéciale',reports:'compte rendu',prayers:'réunion de prière',prayerHours:'temps de prière',baptemes:'baptême'};
   const ids={};
   categories.forEach(c=>{
@@ -4099,6 +4117,9 @@ function validateImportPayload(j){
     ['loc','subzone','subzones','secteur sans sous-centre correspondant'],
     ['asm','loc','loc','assemblée sans secteur correspondant'],
     ['members','asm','asm','membre rattaché à une assemblée inconnue'],
+    ['gifts','asm','asm','don à Dieu rattaché à une assemblée inconnue'],
+    ['gifts','memberId','members','don à Dieu rattaché à un membre inconnu'],
+    ['giftTotals','asm','asm','total des dons rattaché à une assemblée inconnue'],
     ['souls','asm','asm','suivi d’âme rattaché à une assemblée inconnue'],
     ['souls','destAsm','asm','assemblée de destination inconnue'],
     ['acts','asm','asm','activité rattachée à une assemblée inconnue'],
@@ -4138,6 +4159,7 @@ function applyImport(){
       else if(key==='loc') target='loc';
       else if(key==='asm'||key==='destAsm') target='asm';
       else if(key==='memberId'||key==='member_id') target='members';
+      else if(key==='rubricId') target='offerRubrics';
       if(target && raw!==null && raw!==undefined){
         const mapped=idMaps[target].get(String(raw));
         copy[key]=mapped||raw;
@@ -4148,13 +4170,14 @@ function applyImport(){
     return copy;
   };
   const remap=(category,row)=>remapReferences(row);
-  db.prayerHours=db.prayerHours||[];db.baptemes=db.baptemes||[];
+  db.prayerHours=db.prayerHours||[];db.baptemes=db.baptemes||[];db.gifts=db.gifts||[];db.giftTotals=db.giftTotals||[];
   let N=0,K=0,D=0,S=0;
-  const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes'];
+  const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'];
   categories.forEach(c=>{
     const staged=[];
     (Array.isArray(j[c])?j[c]:[]).forEach(x=>{
       if(!x || typeof x!=='object'){K++;return;}
+      const incoming=x;
       x=remap(c,x);
       const i=(db[c]||[]).findIndex(y=>x.id && y.id===x.id);
       if(i>=0){
@@ -4163,7 +4186,7 @@ function applyImport(){
         if(ow && Number(x.u||0)>Number(db[c][i].u||0)) db[c][i]=x;
         return;
       }
-      const duplicateCase=state.importDuplicateCases.find((z,idx)=>z.category===c&&z.incoming===x);
+      const duplicateCase=state.importDuplicateCases.find((z,idx)=>z.category===c&&z.incoming===incoming);
       if(duplicateCase){
         const idx=state.importDuplicateCases.indexOf(duplicateCase);
         const decision=state.importDuplicateDecisions[idx]||'pending';
@@ -4184,7 +4207,7 @@ function applyImport(){
         }
         D++;return;
       }
-      const duplicate=importFindDuplicate(c,x,db[c]||[],staged);
+      const duplicate=importFindDuplicate(c,x,db[c]||[],staged,state.importData);
       if(duplicate){D++;return;}
       db[c].push(x);staged.push(x);N++;
     });
