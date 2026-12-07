@@ -2804,11 +2804,11 @@ function renderHome(){
   $$('tbTitle').textContent = '✝ Suivi de Zone';
   updateZoneBrand();
   const memberView=roleCode()==='member';
-  $('tbSub').textContent = memberView ? 'Espace personnel' : (db.zone || "Zone spirituelle d'Attiékoi") + ' · ' + db.members.length + ' membres';
+  $$('tbSub').textContent = memberView ? 'Espace personnel' : (db.zone || "Zone spirituelle d'Attiékoi") + ' · ' + db.members.length + ' membres';
   if(memberView){
     const p=currentProfile();
-    $('homeKp').innerHTML = '<div><b>'+esc(p?.name||'Membre')+'</b><span>Bienvenue</span></div><div><b>CMCI</b><span>Espace membre</span></div>';
-    $('homeBilan').innerHTML = '<div class="empty">Bienvenue dans votre espace membre. Les statistiques globales, les effectifs et les données financières de la zone ne sont pas affichés dans cet espace.</div>';
+    $$('homeKp').innerHTML = '<div><b>'+esc(p?.name||'Membre')+'</b><span>Bienvenue</span></div><div><b>CMCI</b><span>Espace membre</span></div>';
+    $$('homeBilan').innerHTML = '<div class="empty">Bienvenue dans votre espace membre. Les statistiques globales, les effectifs et les données financières de la zone ne sont pas affichés dans cet espace.</div>';
     return;
   }
 
@@ -2822,7 +2822,7 @@ function renderHome(){
   const avg = cu.length ? Math.round(cu.reduce((s,r) => s + reportTotal(r), 0) / cu.length) : 0;
 
   const financeView=roleCode()==='admin'||Number(currentProfile()?.post)===2;
-  $('homeKp').innerHTML = `
+  $$('homeKp').innerHTML = `
     <div><b>${fr(db.members.length)}</b><span>Membres</span></div>
     <div><b>${avg}</b><span>Présence moyenne</span></div>
     <div><b>${lc ? (lc.nbCene||0) : 0}</b><span>Sainte Cène (dernier)</span></div>
@@ -2831,7 +2831,7 @@ function renderHome(){
     <div><b>${db.prayers.length}</b><span>Prières</span></div>
   `;
 
-  $('homeBilan').innerHTML = `<table class="grid-table">
+  $$('homeBilan').innerHTML = `<table class="grid-table">
     <thead><tr><th>Assemblée</th><th>Membres</th><th>Cultes</th>${financeView?'<th>Solde</th>':''}</tr></thead>
     <tbody>
       ${db.asm.map(a => {
@@ -3455,7 +3455,7 @@ function exportSoulsCSV(){const rows=[['Nom complet','Téléphone','Premier cont
 /* ---------- Paramètres de la zone ---------- */
 function updateZoneBrand(){
   const zone=(db.zone||"Zone spirituelle d'Attiékoi").trim();
-  const sub=$$('tbSub'); if(sub) sub.textContent=zone+' · '+db.members.length+' membres';
+  const sub=$$$('tbSub'); if(sub) sub.textContent=zone+' · '+db.members.length+' membres';
   const hero=$$('homeZoneName'); if(hero) hero.textContent=zone;
   const footer=$$('footerZoneName'); if(footer) footer.textContent=zone;
 }
