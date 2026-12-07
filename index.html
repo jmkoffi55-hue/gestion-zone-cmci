@@ -1668,8 +1668,12 @@ function cloudEntityRows(key,arr,maps){
   return [];
 }
 const CLOUD_TABLES=[['members','members'],['souls','souls'],['acts','activities'],['reports','cult_reports'],['prayers','prayer_meetings'],['prayerHours','prayer_hours'],['fin','finance_entries'],['dimes','tithe_entries'],['offerRubrics','offering_rubrics'],['baptemes','baptism_records'],['fastingCampaigns','fasting_campaigns'],['gifts','god_gifts'],['giftTotals','gift_totals']];
+let _cloudSyncRunning=false;
 async function cloudSyncNow(){
-  const btn=$$('cloudSyncModal')?.querySelector('.modal-actions button[onclick="cloudSyncNow()"]');if(btn){btn.disabled=true;btn.textContent='Synchronisation…';}
+  // Empêche deux synchronisations simultanées (auto-sync + clic utilisateur, ou double-clic).
+  if(_cloudSyncRunning)return;
+  _cloudSyncRunning=true;
+  const btn=$('cloudSyncModal')?.querySelector('.modal-actions button[onclick="cloudSyncNow()"]');if(btn){btn.disabled=true;btn.textContent='Synchronisation…';}
   try{
     const c=cloud(),{data:{session},error:se}=await c.auth.getSession();if(se)throw se;if(!session)throw new Error('Connectez-vous d’abord avec votre compte autorisé.');
     await cloudPullStructure(c);await loadProfile();migrateLegacyDons();const maps=await cloudStructureMaps(c);let sent=0,received=0,updated=0;
@@ -1694,7 +1698,7 @@ async function cloudSyncNow(){
     const msg='Synchronisation terminée : '+sent+' envoyés, '+received+' nouveaux reçus, '+updated+' actualisés depuis la base centrale.';
     if($$('cloudStatus'))$$('cloudStatus').textContent=msg;toast('✓ '+msg,6000);
   }catch(e){alert('Synchronisation interrompue : '+(e.message||e)+'\n\nVos données locales sont conservées.');}
-  finally{if(btn){btn.disabled=false;btn.textContent='🔄 Synchroniser maintenant';}}
+  finally{_cloudSyncRunning=false;if(btn){btn.disabled=false;btn.textContent='🔄 Synchroniser maintenant';}}
 }
 
 
