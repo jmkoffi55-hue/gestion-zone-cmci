@@ -1644,9 +1644,18 @@ async function cloudStructureMaps(client){
     client.from('assemblies').select('id,name,sector_id,sub_center_id').eq('zone_id',zone)
   ]);
   for(const r of [scR,seR,asR])if(r.error)throw r.error;
-  (db.subzones||[]).forEach(x=>{const hit=(scR.data||[]).find(y=>y.name.toLowerCase()===String(x.n||x.name||'').toLowerCase());if(hit)maps.sub.set(x.id,hit.id);});
-  (db.loc||[]).forEach(x=>{const hit=(seR.data||[]).find(y=>y.name.toLowerCase()===String(x.n||x.name||'').toLowerCase());if(hit)maps.sector.set(x.id,hit.id);});
-  (db.asm||[]).forEach(x=>{const hit=(asR.data||[]).find(y=>y.name.toLowerCase()===String(x.n||x.name||'').toLowerCase());if(hit)maps.asm.set(x.id,hit.id);});
+  const norm=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  (db.subzones||[]).forEach(x=>{const hit=(scR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name));if(hit)maps.sub.set(x.id,hit.id);});
+  (db.loc||[]).forEach(x=>{
+    const parent=maps.sub.get(x.subzone)||null;
+    const hit=(seR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name)&&(!parent||y.sub_center_id===parent));
+    if(hit)maps.sector.set(x.id,hit.id);
+  });
+  (db.asm||[]).forEach(x=>{
+    const parentSector=maps.sector.get(x.loc)||null;
+    const hit=(asR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name)&&(!parentSector||y.sector_id===parentSector));
+    if(hit)maps.asm.set(x.id,hit.id);
+  });
   return maps;
 }
 function cloudEntityRows(key,arr,maps){
