@@ -4177,6 +4177,18 @@ function validateImportPayload(j){
       if(value && !ids[target].has(String(value))) errors.push(message+' (enregistrement '+(i+1)+').');
     });
   });
+  // Contrôle aussi les références présentes dans les objets imbriqués : présences, absences, dons et offrandes.
+  const checkNested=(value,path)=>{
+    if(Array.isArray(value)){value.forEach((v,i)=>checkNested(v,path+'['+(i+1)+']'));return;}
+    if(!value||typeof value!=='object')return;
+    Object.entries(value).forEach(([key,raw])=>{
+      if((key==='memberId'||key==='member_id')&&raw&&!ids.members.has(String(raw))) errors.push('Référence à un membre inconnu dans '+path+'.');
+      else if((key==='memberIds'||key==='presentIds')&&Array.isArray(raw)) raw.forEach(id=>{if(id&&!ids.members.has(String(id)))errors.push('Présence ou participation rattachée à un membre inconnu dans '+path+'.');});
+      else if(key==='rubricId'&&raw&&!ids.offerRubrics.has(String(raw))) errors.push('Offrande rattachée à une rubrique inconnue dans '+path+'.');
+      else checkNested(raw,path+'.'+key);
+    });
+  };
+  categories.forEach(c=>(Array.isArray(j[c])?j[c]:[]).forEach((x,i)=>checkNested(x,c+' #'+(i+1))));
   return [...new Set(errors)];
 }
 function applyImport(){
