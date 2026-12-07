@@ -96,3 +96,10 @@ Renforcement des autorisations (audit du 7 décembre 2026)
 - La validation des activités vérifie désormais explicitement le droit d'écriture du module Activités.
 - Matrice synthétique de permissions : 10/10 cas réussis (administrateur, dirigeants postes 1 à 4, profils membres avec poste erroné).
 - Syntaxe JavaScript contrôlée après modification : aucune erreur. Ces vérifications frontend ne remplacent pas les politiques RLS Supabase.
+
+
+Contrôle complémentaire de l'interface (7 décembre 2026)
+- Correction d'un identifiant HTML dupliqué pour la liste de zones des visiteurs : les formulaires de compte rendu et d'activité utilisent maintenant une seule liste de suggestions partagée.
+- Correction d'un identifiant HTML dupliqué dans les listes de dons : la liste de dons enregistrés et la liste de membres du formulaire de collecte ont maintenant des identifiants distincts, avec filtre associé corrigé.
+- Analyse syntaxique JavaScript relancée après les deux corrections : aucune erreur.
+- La construction GitHub Pages de la branche de développement a réussi lors de l'exécution 47842162856. L'URL de prévisualisation isolée n'a pas encore été confirmée ; ne pas confondre ce résultat de construction avec une validation fonctionnelle ou une autorisation de publication en production.
