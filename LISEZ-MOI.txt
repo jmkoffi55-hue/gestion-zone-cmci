@@ -65,3 +65,10 @@ Synchronisation des collectes spéciales (7 décembre 2026)
 - Les collectes spéciales sont désormais incluses dans la liste des données synchronisées avec la table Supabase `special_collections`.
 - L'assemblée, la date, le titre et le montant sont envoyés dans les colonnes dédiées ; la fiche complète (donateurs, autres montants et note) reste conservée dans le payload.
 - Le droit d'écriture suit le poste Finances. La synchronisation réelle avec Supabase reste à vérifier sur l'environnement connecté.
+
+
+Contrôle d'accès par poste et analyses (7 décembre 2026)
+- Les onglets visibles sont maintenant limités au poste du responsable : poste 1 (rencontres, structure et inscriptions autorisées), poste 2 (finances et dons), poste 3 (membres, âmes, baptême et rencontres), poste 4 (enfants et membres).
+- Les analyses sont filtrées par poste ; l'administrateur conserve toutes les vues, dont la vue générale et les finances.
+- Une matrice synthétique de 32 vérifications de visibilité (administrateur, membre et postes 1 à 4) a réussi 32/32.
+- Il s'agit de contrôles d'interface ; les politiques RLS Supabase restent indispensables pour garantir les mêmes périmètres côté serveur.
