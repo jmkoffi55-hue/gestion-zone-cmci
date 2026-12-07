@@ -4021,7 +4021,16 @@ function bindMainEvents(){
     const r = new FileReader();
     r.onload = () => {
       try {
-        const j = JSON.parse(r.result);
+        const raw = JSON.parse(r.result);
+        let j=raw;
+        // Accepter aussi la sauvegarde complète produite par l’ancienne V17, sans remplacer la base actuelle.
+        if(raw && raw.app==='suivi-zone-bak' && raw.db && typeof raw.db==='object' && !Array.isArray(raw.db)){
+          const old=raw.db;
+          const cats=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'];
+          if(!cats.some(k=>Array.isArray(old[k]))) throw 0;
+          j={app:'suivi-zone',schema:4,zone:old.zone||'',jeune:raw.jeune||null};
+          cats.forEach(k=>j[k]=Array.isArray(old[k])?old[k]:[]);
+        }
         if (j.app !== 'suivi-zone' || ![1,2,3,4].includes(j.schema)) throw 0;
         state.importData = j;
         state.importDuplicateCases=[];state.importDuplicateDecisions={};state.importMergeFields={};
@@ -4106,6 +4115,25 @@ function saveAsm(id){
   const data={n,loc:$$('asmLoc2').value};
   if(id){const x=db.asm.find(a=>a.id===id);if(!x)return alert('Assemblée introuvable.');Object.assign(x,data);}else db.asm.push(Object.assign({id:uid()},data));
   persist();closeSheet();renderStructure();
+}
+function mergeImportedJeune(incoming,memberMap){
+  if(!incoming || !Array.isArray(incoming.jeunes)) return 0;
+  const key='jeune_ahoue_v1';let current={assemblee:"Zone spirituelle d'Attiékoi",jeunes:[],cur:''};
+  try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&typeof saved==='object')current=Object.assign(current,saved);}catch(e){}
+  if(!Array.isArray(current.jeunes))current.jeunes=[];
+  let added=0;
+  incoming.jeunes.forEach(source=>{
+    if(!source||typeof source!=='object')return;
+    const f=JSON.parse(JSON.stringify(source));
+    const items={};Object.entries(f.items||{}).forEach(([id,value])=>{items[memberMap.get(String(id))||id]=value;});f.items=items;
+    let target=current.jeunes.find(x=>x.id&&f.id&&String(x.id)===String(f.id));
+    if(!target)target=current.jeunes.find(x=>String(x.titre||'')===String(f.titre||'')&&String(x.debut||'')===String(f.debut||'')&&String(x.type||'')===String(f.type||''));
+    if(!target){current.jeunes.push(f);added++;}
+    else{target.items=target.items||{};Object.entries(f.items).forEach(([id,value])=>{if(!Object.prototype.hasOwnProperty.call(target.items,id))target.items[id]=value;});}
+  });
+  if(!current.cur&&current.jeunes.length)current.cur=current.jeunes[0].id||'';
+  try{localStorage.setItem(key,JSON.stringify(current));}catch(e){alert('Les données du jeûne n’ont pas pu être ajoutées : stockage du navigateur indisponible.');}
+  return added;
 }
 function validateImportPayload(j){
   const errors=[];
@@ -4230,10 +4258,11 @@ function applyImport(){
     });
   });
   if(db.zone==="Zone spirituelle d'Attiékoi" && j.zone) db.zone=j.zone;
+  const fastingAdded=mergeImportedJeune(j.jeune,idMaps.members);
   db.imp.unshift({d:new Date().toLocaleString('fr-FR'),z:(j.asm||[]).map(a=>a.n).join(', ')||'—',n:N,k:K,doublons:D});
   state.importData=null;state.importPreview=null;state.importDuplicateCases=[];state.importDuplicateDecisions={};state.importMergeFields={};
   persist();renderImportHistory();renderImportPreview();
-  toast('✓ '+N+' élément(s) importé(s), '+K+' conflit(s), '+D+' doublon(s) mis en attente');
+  toast('✓ '+N+' élément(s) importé(s), '+K+' conflit(s), '+D+' doublon(s) rapproché(s) · '+fastingAdded+' campagne(s) de jeûne ajoutée(s)');
 }
 function cancelImport(){
   state.importData = null;
