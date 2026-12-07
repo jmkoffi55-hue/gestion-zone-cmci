@@ -162,3 +162,20 @@ Durcissement du contrôle RLS (7 décembre 2026)
 - La migration SQL de périmètre public.in_scope() exige maintenant un profil approuvé avant d'accorder l'accès, y compris pour les rôles administrateur et dirigeant.
 - Les profils en attente ou refusés sont donc exclus du périmètre de lecture au niveau de la fonction proposée.
 - Migration uniquement préparée dans le dépôt : elle n'a pas été exécutée sur Supabase. Les politiques RLS réellement actives doivent être vérifiées avant toute application.
+
+Matrice de contrôle des accès — audit complémentaire du 7 décembre 2026
+Tests synthétiques du contrôle de lecture/écriture (8 profils) :
+- administrateur approuvé : lecture et écriture autorisées ;
+- dirigeant N°1 : lecture des membres autorisée, écriture financière interdite ;
+- dirigeant N°2 : lecture et écriture financières autorisées ;
+- dirigeant N°3 : écriture des membres autorisée, accès financier interdit ;
+- dirigeant N°4 : écriture des membres autorisée, accès financier interdit ;
+- membre approuvé : aucune écriture administrative ;
+- dirigeant en attente : aucune lecture/écriture métier ;
+- administrateur refusé : aucune lecture/écriture métier.
+Résultat : 8/8 profils conformes à la matrice testée. Tests synthétiques uniquement, non substitutifs aux essais Supabase/RLS en environnement réel.
+
+Points de blocage externes avant validation finale :
+- Authentification Google/Facebook non intégrée : l'application actuelle conserve encore l'inscription/connexion téléphone ou e-mail + mot de passe. La création sécurisée du profil après OAuth dépend du schéma et des déclencheurs Supabase existants, qui ne sont pas présents dans le dépôt.
+- Prévisualisation hébergée indépendante non créée : aucune connexion d'hébergement Vercel n'est disponible dans les outils actuels.
+- Les migrations SQL préparées ne sont pas exécutées sur le projet Supabase.
