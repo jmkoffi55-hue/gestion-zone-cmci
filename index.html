@@ -1734,7 +1734,11 @@ function visibleTabs(){return TABS.filter(t=>tabAllowed(t[0]));}
 let _locks=false;
 function applySaveLocks(){if(_locks)return;_locks=true;
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#btnAddMember,#btnSaveReport');if(!b)return;const m=b.id==='btnAddMember'?'members':'reports';if(!canEditModule(m)){e.stopImmediatePropagation();e.preventDefault();alert('Lecture seule : cette saisie n’est pas autorisée pour votre poste.');}},true);
-  [['saveActivity','activities'],['saveFinance','finance'],['saveSpecialCollection','finance'],['saveSoul','souls'],['saveBapteme','bapteme'],['savePrayerHour','prayers'],['saveDon','dons']].forEach(([f,m])=>{const o=window[f];if(typeof o!=='function')return;window[f]=function(){if(!canEditModule(m)){alert('Lecture seule : cette saisie n’est pas autorisée pour votre poste.');return;}return o.apply(this,arguments);};});}
+  const guarded=[['saveActivity','activities'],['deleteActivity','activities'],['saveFinance','finance'],['deleteFinance','finance'],['saveSpecialCollection','finance'],['saveSoul','souls'],['saveBapteme','bapteme'],['savePrayerHour','prayers'],['deletePrayerHour','prayers'],['saveDon','dons'],['saveLoc','structure'],['saveAsm','structure'],['saveSubzone','structure'],['deleteSubzone','structure']];
+  guarded.forEach(([f,m])=>{const o=window[f];if(typeof o!=='function')return;window[f]=function(){if(!canEditModule(m)){alert('Lecture seule : cette saisie n’est pas autorisée pour votre poste.');return;}return o.apply(this,arguments);};});
+  const childSave=window.saveChild;if(typeof childSave==='function')window.saveChild=function(){if(typeof childCanManage==='function'&&!childCanManage()){alert('Saisie réservée au responsable des enfants ou à l’administrateur.');return;}return childSave.apply(this,arguments);};
+  ['decideReg','promoteMember'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;window[f]=function(){if(typeof canValidate!=='function'||!canValidate()){alert('Action réservée à l’administrateur ou au dirigeant N°1.');return;}return o.apply(this,arguments);};});
+}
 async function loadProfile(){
   // Le profil local ne doit jamais survivre à un changement de compte ou à une erreur réseau.
   localStorage.removeItem('sz_profile');
@@ -1789,7 +1793,7 @@ async function cloudPullStructure(c){
   });
 }
 /* ---------- Inscriptions libres avec validation (v20) ---------- */
-function canValidate(){const p=currentProfile();return !!p&&(p.role==='admin'||p.post===1);}
+function canValidate(){const p=currentProfile();return !!p&&(p.role==='admin'||(p.role==='leader'&&Number(p.post)===1));}
 function regLink(id){return location.origin+location.pathname+'?asm='+id;}
 function portalNormalizePhone(v){
   let n=String(v||'').replace(/[^0-9+]/g,'');
@@ -1854,6 +1858,7 @@ async function enterAuthenticatedApp(){
   if(typeof cloudSyncNow==='function'&&rc!=='pending'&&rc!=='rejected'){try{await cloudSyncNow();}catch(e){console.warn('Synchronisation automatique',e);}}
 }
 async function renderInscr(){
+  if(!canValidate()){toast('Accès réservé à l’administrateur ou au dirigeant N°1.');go('home');return;}
   const c=cloud();let asm=[],sec=[],sub=[];
   try{asm=(await c.from('assemblies').select('id,name')).data||[];sec=(await c.from('sectors').select('id,name')).data||[];sub=(await c.from('sub_centers').select('id,name')).data||[];}catch(e){}
   const nm=id=>(asm.find(a=>a.id===id)||{}).name||'—';
