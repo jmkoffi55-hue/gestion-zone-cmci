@@ -192,3 +192,8 @@ Renforcement des contrôles d’importation (7 décembre 2026)
 - Les comptes rendus, réunions de prière, temps de prière et enregistrements de baptême/brisements sont désormais contrôlés pour éviter les rattachements à une assemblée inexistante.
 - Les différentes formes de référence à l’assemblée de destination d’un suivi d’âme sont également vérifiées et remappées lors d’un rapprochement de doublon.
 - Tests ciblés de validation des rattachements : 7/7 réussis (5 rejets attendus et 2 imports valides acceptés). Analyse syntaxique des scripts : aucune erreur.
+
+Synchronisation du suivi des âmes (7 décembre 2026)
+- Le champ local `destAsm` utilisé par le formulaire de suivi des âmes est maintenant pris en compte lors de la préparation de la colonne Supabase `destination_assembly_id`.
+- Les variantes `destinationAssembly` et `destination_assembly_id` restent également reconnues pour les anciennes données.
+- Contrôle syntaxique effectué après correction ; le transfert réel reste à tester avec Supabase.
