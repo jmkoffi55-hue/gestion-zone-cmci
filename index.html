@@ -2828,6 +2828,7 @@ function renderDisciples(){
   });
   list.querySelectorAll('[data-del-disc]').forEach(b => {
     b.onclick = () => {
+      if(!canEditModule('members'))return alert('Lecture seule : suppression des membres non autorisée.');
       confirmAction('Supprimer ce disciple ?', () => {
         db.members = db.members.filter(m => m.id !== b.dataset.delDisc);
         persist();
@@ -2875,6 +2876,7 @@ function renderActivities(){
   });
   list.querySelectorAll('[data-del-act]').forEach(b => {
     b.onclick = () => {
+      if(!canEditModule('activities'))return alert('Lecture seule : suppression des activités non autorisée.');
       confirmAction('Supprimer cette activité ?', () => {
         db.acts = db.acts.filter(x => x.id !== b.dataset.delAct);
         persist();
@@ -2987,6 +2989,7 @@ function renderFinance(){
     list.querySelectorAll('[data-edit-fin]').forEach(b => b.onclick = () => financeForm(b.dataset.editFin));
     list.querySelectorAll('[data-del-fin]').forEach(b => {
       b.onclick = () => {
+        if(!canEditModule('finance'))return alert('Lecture seule : suppression financière non autorisée.');
         confirmAction('Supprimer cette opération ?', () => {
           db.fin = db.fin.filter(x => x.id !== b.dataset.delFin);
           persist();
@@ -3097,8 +3100,8 @@ function renderSpecialCollections(){
   if($$('scDate')&&!$$('scDate').value)$$('scDate').value=today();
   const L=[...db.specialCollections].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   $$('specialCollectionsList').innerHTML=L.length?L.map(x=>`<div class="list-item"><div class="top"><b>${esc(x.title)}</b><span class="tag">${fr(x.amount)} FCFA</span></div><div class="meta">${fmtDate(x.date)} · ${esc(asmName(x.asm))}${(x.donors&&x.donors.length)?' · '+x.donors.length+' donateur(s)':(x.donor?' · Donateur : '+esc(x.donor):'')}${x.note?' · '+esc(x.note):''}</div>${donorsHtml(x)}<div class="actions"><button class="btn danger sm" data-del-sc="${esc(x.id)}">Supprimer</button></div></div>`).join(''):'<div class="empty">Aucune collecte spéciale enregistrée.</div>';
-  $$('specialCollectionsList').querySelectorAll('[data-del-sc]').forEach(b=>b.onclick=()=>confirmAction('Supprimer cette collecte spéciale ?',()=>{db.specialCollections=db.specialCollections.filter(x=>x.id!==b.dataset.delSc);persist();renderSpecialCollections();renderFinance();}));
-  $$('specialCollectionsPrintTable').innerHTML='<tr><th>Date</th><th>Collecte</th><th>Donateur</th><th>Objet</th><th>Assemblée</th><th>Montant (FCFA)</th></tr>'+L.map(x=>`<tr><td>${fmtDate(x.date)}</td><td>${esc(x.title)}</td><td>${esc(donorsText(x))}</td><td>${esc(x.note||'')}</td><td>${esc(asmName(x.asm))}</td><td>${fr(x.amount)}</td></tr>`).join('');
+  $('specialCollectionsList').querySelectorAll('[data-del-sc]').forEach(b=>b.onclick=()=>{if(!canEditModule('finance'))return alert('Lecture seule : suppression financière non autorisée.');confirmAction('Supprimer cette collecte spéciale ?',()=>{db.specialCollections=db.specialCollections.filter(x=>x.id!==b.dataset.delSc);persist();renderSpecialCollections();renderFinance();});});
+  $('specialCollectionsPrintTable').innerHTML='<tr><th>Date</th><th>Collecte</th><th>Donateur</th><th>Objet</th><th>Assemblée</th><th>Montant (FCFA)</th></tr>'+L.map(x=>`<tr><td>${fmtDate(x.date)}</td><td>${esc(x.title)}</td><td>${esc(donorsText(x))}</td><td>${esc(x.note||'')}</td><td>${esc(asmName(x.asm))}</td><td>${fr(x.amount)}</td></tr>`).join('');
 }
 function donorsText(x){ return (x.donors&&x.donors.length)?x.donors.map(d=>memberName(d.memberId)+' ('+fr(d.amount)+')').join(' ; '):(x.donor||''); }
 function donorsHtml(x){ return (x.donors&&x.donors.length)?'<details class="abs-item"><summary><b>Voir les donateurs ('+x.donors.length+')</b></summary>'+x.donors.map(d=>'<div class="dn-line"><span>'+esc(memberName(d.memberId))+'</span><b>'+fr(d.amount)+' FCFA</b></div>').join('')+(x.other?'<div class="dn-line"><span>Autres (sans nom)</span><b>'+fr(x.other)+' FCFA</b></div>':'')+'</details>':''; }
@@ -3208,13 +3211,13 @@ function renderMembersList(){
 
     list.querySelectorAll('[data-hist]').forEach(b => b.onclick = () => openMemberHistory(b.dataset.hist));
     list.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => startEditMember(b.dataset.edit));
-    list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirmAction('Supprimer ce membre ?', () => {
+    list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {if(!canEditModule('members'))return alert('Lecture seule : suppression des membres non autorisée.');confirmAction('Supprimer ce membre ?', () => {
       db.members = db.members.filter(m => m.id !== b.dataset.del);
       persist();
       renderMembersList();
-    }));
+    });});
 
-    $$('membersPrintTable').innerHTML = '<tr><th>N°</th><th>Nom</th><th>Catégorie</th><th>Sexe</th><th>Fonction(s)</th><th>Téléphone</th><th>Conversion</th><th>Assemblée</th></tr>' +
+    $('membersPrintTable').innerHTML = '<tr><th>N°</th><th>Nom</th><th>Catégorie</th><th>Sexe</th><th>Fonction(s)</th><th>Téléphone</th><th>Conversion</th><th>Assemblée</th></tr>' +
       sorted.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(memberName(m.id))}</td><td>${esc(getMemberCategory(m))}</td><td>${esc(getMemberSex(m))}</td><td>${esc((m.roles || []).join(', ') || m.role || '')}</td><td>${esc(m.tel || '')}</td><td>${fmtDate(m.conv)}</td><td>${esc(asmName(m.asm))}</td></tr>`).join('');
   }
   renderRetrogrades();
@@ -4555,6 +4558,7 @@ function renderReports(){
   list.querySelectorAll('[data-view-rep]').forEach(b => b.onclick = () => openReportView(b.dataset.viewRep));
   list.querySelectorAll('[data-del-rep]').forEach(b => {
     b.onclick = () => {
+      if(!canEditModule('reports'))return alert('Lecture seule : suppression des comptes rendus non autorisée.');
       confirmAction('Supprimer ce compte rendu ?', () => {
         db.reports = db.reports.filter(x => x.id !== b.dataset.delRep);
         persist();
