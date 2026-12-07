@@ -150,3 +150,10 @@ Périmètre de synchronisation et séparation des comptes (7 décembre 2026)
 - En cas de changement de compte sur le même navigateur, la base locale du compte précédent est sauvegardée dans un espace propre à ce compte ; la base locale du nouveau compte est restaurée ou initialisée vide.
 - Tests synthétiques du périmètre de lecture : 8/8 profils réussis. Tests de séparation des comptes : 6/6 vérifications réussies. Analyse syntaxique JavaScript : aucune erreur.
 - Les règles RLS Supabase restent indispensables : le filtrage côté navigateur est une protection complémentaire, pas un remplacement de la sécurité serveur.
+
+
+Nettoyage des données hors périmètre après connexion (7 décembre 2026)
+- Après chargement du profil, les tables locales non autorisées pour le rôle/poste sont purgées du jeu de données actif du navigateur.
+- Le magasin local des campagnes de jeûne est également retiré lorsque le compte n'a pas le droit de lire ces campagnes.
+- Les données du compte précédent restent sauvegardées dans son espace local nominatif avant changement de compte ; le compte suivant restaure son propre espace ou démarre avec une base vide.
+- Tests synthétiques du nettoyage : membre, finances N°2 et administrateur vérifiés ; seules les rubriques autorisées restent dans le jeu de données actif.
