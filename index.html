@@ -1971,6 +1971,9 @@ const state = {
   pickerTarget: null,
   importData: null,
   importPreview: null,
+  importDuplicateCases: [],
+  importDuplicateDecisions: {},
+  importMergeFields: {},
   jeuneMounted: false,
 };
 
@@ -3595,23 +3598,47 @@ function analyzeImportCategory(c,items){
       return;
     }
     const duplicate=importFindDuplicate(c,x,db[c]||[],staged);
-    if(duplicate){ d++; details.push(importNameOf(c,x)+' — '+duplicate.reason); return; }
-    n++; staged.push(x);
+    if(duplicate){
+      d++;details.push(importNameOf(c,x)+' — '+duplicate.reason);
+      state.importDuplicateCases.push({category:c,incoming:x,existing:duplicate.record,reason:duplicate.reason});
+      return;
+    }
+    n++;staged.push(x);
   });
   return [c,n,s,k,d,details];
 }
 
+function setImportDuplicateDecision(i,value){
+  state.importDuplicateDecisions[i]=value;
+  renderImportPreview();
+}
+function setImportMergeField(i,field,value){
+  state.importMergeFields[i]=state.importMergeFields[i]||{};
+  state.importMergeFields[i][field]=value;
+}
 function renderImportPreview(){
   const N = { subzones:'Sous-centres', loc:'Secteurs', asm:'Assemblées', members:'Membres', souls:'Suivi des âmes', acts:'Activités', fin:'Finances', dimes:'Dîmes', offerRubrics:'Rubriques communes d’offrandes', specialCollections:'Collectes spéciales', reports:'Comptes rendus', prayers:'Anciennes réunions de prière', prayerHours:'Temps de prière individuelle', baptemes:'Baptêmes et brisements de liens' };
   const el = $$('importPreview');
   if (!state.importPreview) { el.innerHTML = ''; return; }
   const duplicateDetails=state.importPreview.flatMap(x=>(x[5]||[]).map(v=>'<li>'+esc(v)+'</li>'));
   const duplicateCount=state.importPreview.reduce((a,x)=>a+(x[5]||[]).length,0);
+  const mergeFields=['nom','pre','tel','birthDate','code','asm'];
+  const labels={nom:'Nom',pre:'Prénoms',tel:'Téléphone',birthDate:'Date de naissance',code:'Code membre',asm:'Assemblée'};
+  const cases=state.importDuplicateCases.map((c,i)=>{
+    const decision=state.importDuplicateDecisions[i]||'pending';
+    const fieldRows=c.category==='members' ? mergeFields.map(field=>{
+      const current=c.existing[field]||'',incoming=c.incoming[field]||'';
+      if(!current&&!incoming)return '';
+      const selected=(state.importMergeFields[i]||{})[field]||'existing';
+      return '<label style="display:block;margin:6px 0;"><small>'+labels[field]+'</small><select onchange="setImportMergeField('+i+',\''+field+'\',this.value)" style="width:100%;"><option value="existing" '+(selected==='existing'?'selected':'')+'>Conserver : '+esc(current||'—')+'</option><option value="incoming" '+(selected==='incoming'?'selected':'')+'>Importer : '+esc(incoming||'—')+'</option></select></label>';
+    }).join('') : '<small>Structure existante : '+esc(importNameOf(c.category,c.existing))+' — donnée importée : '+esc(importNameOf(c.category,c.incoming))+'</small>';
+    return '<div style="border:1px solid var(--line,#ccc);border-radius:10px;padding:12px;margin:10px 0;"><b>'+esc(importNameOf(c.category,c.incoming)||'Enregistrement')+'</b><div><small>'+esc(c.reason)+' · '+esc(N[c.category]||c.category)+'</small></div>'+fieldRows+'<label style="display:block;margin-top:8px;">Décision : <select onchange="setImportDuplicateDecision('+i+',this.value)" style="width:100%;"><option value="pending" '+(decision==='pending'?'selected':'')+'>À examiner — ne pas importer</option><option value="merge" '+(decision==='merge'?'selected':'')+'>Même personne / structure : rapprocher</option><option value="separate" '+(decision==='separate'?'selected':'')+'>Enregistrements différents : conserver les deux</option></select></label></div>';
+  }).join('');
   el.innerHTML = `<table class="grid-table">
     <thead><tr><th>Données</th><th>Nouveaux</th><th>Identiques</th><th>Conflits</th><th>À vérifier</th></tr></thead>
-    <tbody>${state.importPreview.map(([c,n,s,k,d]) => `<tr><td>${N[c]||c}</td><td>${n}</td><td>${s}</td><td>${k}</td><td>${d||0}</td></tr>`).join('')}
+    <tbody>${state.importPreview.map(([c,n,s,k,d]) => `<tr><td>${N[c]||c}</td><td>${n}</td><td>${s}</td><td>${k}</td><td>${d||0}</td></tr>`).join('')}</tbody>
   </table>
-  ${duplicateCount ? '<div style="margin-top:10px;padding:10px;border:1px solid #d6a84b;border-radius:8px;"><b>Doublons possibles — non importés :</b><ul>'+duplicateDetails.slice(0,20).join('')+'</ul>'+(duplicateCount>20?'<small>Affichage limité aux 20 premiers cas.</small>':'')+'<small>Ces fiches ne sont pas fusionnées. Elles doivent être vérifiées avant un éventuel rapprochement.</small></div>' : ''}
+  ${duplicateCount ? '<div style="margin-top:12px;"><b>Rapprochement manuel des doublons</b><p>Compare les fiches et choisis une décision pour chaque cas. Aucun rapprochement ne sera fait sans ton choix.</p>'+cases+'</div>' : ''}
   <label class="check-row" style="margin-top:12px;">
     <input type="checkbox" id="owConf">
     <span>Remplacer les conflits si version importée plus récente</span>
@@ -3963,6 +3990,7 @@ function bindMainEvents(){
         const j = JSON.parse(r.result);
         if (j.app !== 'suivi-zone' || ![1,2,3,4].includes(j.schema)) throw 0;
         state.importData = j;
+        state.importDuplicateCases=[];state.importDuplicateDecisions={};state.importMergeFields={};
         const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes'];
         state.importPreview = categories.map(c => analyzeImportCategory(c,j[c]));
         renderImportPreview();
@@ -4063,6 +4091,27 @@ function applyImport(){
         if(ow && Number(x.u||0)>Number(db[c][i].u||0)) db[c][i]=x;
         return;
       }
+      const duplicateCase=state.importDuplicateCases.find((z,idx)=>z.category===c&&z.incoming===x);
+      if(duplicateCase){
+        const idx=state.importDuplicateCases.indexOf(duplicateCase);
+        const decision=state.importDuplicateDecisions[idx]||'pending';
+        if(decision==='merge'){
+          if(c==='members'){
+            const fields=['nom','pre','tel','birthDate','code','asm'];
+            fields.forEach(field=>{
+              const choice=(state.importMergeFields[idx]||{})[field]||'existing';
+              if(choice==='incoming' && x[field]!==undefined && x[field]!== '') duplicateCase.existing[field]=x[field];
+            });
+            duplicateCase.existing.hist=duplicateCase.existing.hist||[];
+            if(x.hist&&Array.isArray(x.hist)) duplicateCase.existing.hist=[...duplicateCase.existing.hist,...x.hist];
+          }
+          D++;S++;return;
+        }
+        if(decision==='separate'){
+          const copy={...x,id:uid()};db[c].push(copy);staged.push(copy);N++;return;
+        }
+        D++;return;
+      }
       const duplicate=importFindDuplicate(c,x,db[c]||[],staged);
       if(duplicate){D++;return;}
       db[c].push(x);staged.push(x);N++;
@@ -4070,13 +4119,13 @@ function applyImport(){
   });
   if(db.zone==="Zone spirituelle d'Attiékoi" && j.zone) db.zone=j.zone;
   db.imp.unshift({d:new Date().toLocaleString('fr-FR'),z:(j.asm||[]).map(a=>a.n).join(', ')||'—',n:N,k:K,doublons:D});
-  state.importData=null;state.importPreview=null;
+  state.importData=null;state.importPreview=null;state.importDuplicateCases=[];state.importDuplicateDecisions={};state.importMergeFields={};
   persist();renderImportHistory();renderImportPreview();
   toast('✓ '+N+' élément(s) importé(s), '+K+' conflit(s), '+D+' doublon(s) mis en attente');
 }
 function cancelImport(){
   state.importData = null;
-  state.importPreview = null;
+  state.importPreview = null;state.importDuplicateCases=[];state.importDuplicateDecisions={};state.importMergeFields={};
   renderImportPreview();
 }
 
