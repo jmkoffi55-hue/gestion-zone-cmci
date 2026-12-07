@@ -186,3 +186,9 @@ Correctif d’accès à l’espace des dons (7 décembre 2026)
 - L’accès reste réservé à l’administrateur et aux dirigeants N°1/N°2 selon les droits existants. Cela évite toute exposition accidentelle des montants des autres membres.
 - Vérifications synthétiques de l’accès à l’onglet : 7/7 profils conformes. Les deux scripts JavaScript de la page passent l’analyse syntaxique.
 - Version du cache PWA incrémentée pour forcer la mise à jour des installations lors du prochain déploiement.
+
+
+Renforcement des contrôles d’importation (7 décembre 2026)
+- Les comptes rendus, réunions de prière, temps de prière et enregistrements de baptême/brisements sont désormais contrôlés pour éviter les rattachements à une assemblée inexistante.
+- Les différentes formes de référence à l’assemblée de destination d’un suivi d’âme sont également vérifiées et remappées lors d’un rapprochement de doublon.
+- Tests ciblés de validation des rattachements : 7/7 réussis (5 rejets attendus et 2 imports valides acceptés). Analyse syntaxique des scripts : aucune erreur.
