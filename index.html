@@ -1746,7 +1746,29 @@ async function loadProfile(){
     const {data:p,error}=await c.from('app_profiles').select('role,assembly_id,full_name,level,post,unit_id,status').eq('user_id',session.user.id).maybeSingle();if(error)throw error;
     if(!p)return;
     let localAsm=null;const aid=(p.level==='assembly'||!p.level)?(p.unit_id||p.assembly_id):null;
-    if(aid){const {data:a}=await c.from('assemblies').select('name').eq('id',aid).maybeSingle();const hit=(db.asm||[]).find(x=>String(x.n||x.name||'').toLowerCase()===String(a?.name||'').toLowerCase());localAsm=hit?.id||null;}
+    if(aid){
+      const {data:a,error:ae}=await c.from('assemblies').select('name,sector_id,sub_center_id').eq('id',aid).maybeSingle();
+      if(ae)throw ae;
+      let sectorName='',subName='';
+      if(a?.sector_id){
+        const {data:sec,error:se}=await c.from('sectors').select('name,sub_center_id').eq('id',a.sector_id).maybeSingle();
+        if(se)throw se;sectorName=sec?.name||'';
+        if(!a.sub_center_id&&sec?.sub_center_id)a.sub_center_id=sec.sub_center_id;
+      }
+      if(a?.sub_center_id){
+        const {data:sub,error:sue}=await c.from('sub_centers').select('name').eq('id',a.sub_center_id).maybeSingle();
+        if(sue)throw sue;subName=sub?.name||'';
+      }
+      const norm=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+      const hit=(db.asm||[]).find(x=>{
+        if(norm(x.n||x.name)!==norm(a?.name))return false;
+        const loc=(db.loc||[]).find(l=>l.id===x.loc);
+        if(sectorName&&norm(loc?.n)!==norm(sectorName))return false;
+        if(subName){const parent=(db.subzones||[]).find(z=>z.id===loc?.subzone);if(norm(parent?.n)!==norm(subName))return false;}
+        return true;
+      });
+      localAsm=hit?.id||null;
+    }
     localStorage.setItem('sz_profile',JSON.stringify({status:p.status||'approved',role:p.role,post:p.post,level:p.level,name:p.full_name||'',unitId:p.unit_id||null,assemblyId:p.assembly_id||null,localAsm}));
   }catch(e){localStorage.removeItem('sz_profile');console.warn('Profil',e);}
 }
