@@ -2909,6 +2909,7 @@ function renderActivities(){
   list.querySelectorAll('[data-print-act]').forEach(b => { b.onclick = () => printActivity(b.dataset.printAct); });
   list.querySelectorAll('[data-valid-act]').forEach(b => {
     b.onclick = () => {
+      if(!canEditModule('activities'))return alert('Validation réservée au responsable des activités ou à l’administrateur.');
       const a = db.acts.find(x => x.id === b.dataset.validAct);
       if (a) { a.st = 'validé'; persist(); renderActivities(); }
     };
