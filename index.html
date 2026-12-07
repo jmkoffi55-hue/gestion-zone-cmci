@@ -1770,7 +1770,10 @@ async function cloudPullStructure(c){
     db.loc.push({id:lid(secL,r.id),n:r.name,subzone:parentId||''});
   });
   (as.data||[]).forEach(r=>{
-    const sec=(se.data||[]).find(x=>x.id===r.sector_id),lc=sec&&db.loc.find(x=>nm(x.n)===nm(sec.name));
+    const sec=(se.data||[]).find(x=>x.id===r.sector_id);
+    const secSub=sec&&(sc.data||[]).find(x=>x.id===sec.sub_center_id);
+    const secSubLocal=secSub&&db.subzones.find(x=>nm(x.n)===nm(secSub.name));
+    const lc=sec&&db.loc.find(x=>nm(x.n)===nm(sec.name)&&String(x.subzone||'')===String(secSubLocal?.id||''));
     const parentId=lc?lc.id:'';
     if(db.asm.some(x=>nm(x.n)===nm(r.name)&&String(x.loc||'')===String(parentId)))return;
     db.asm.push({id:lid(asmL,r.id),n:r.name,loc:parentId});
