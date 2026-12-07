@@ -77,3 +77,11 @@ Contrôle d'accès par poste et analyses (7 décembre 2026)
 Protection des indicateurs financiers du tableau de bord (7 décembre 2026)
 - Le tableau de bord détaillé reste accessible aux responsables autorisés, mais les soldes globaux et les soldes par assemblée sont réservés à l'administrateur et au poste Finances N°2.
 - Les autres postes conservent les indicateurs d'effectifs et d'activités correspondant à leur mission.
+
+
+Synchronisation des campagnes de jeûne (perfectionnement décembre 2026)
+- Le module de jeûne conserve son interface et son stockage local `jeune_ahoue_v1`.
+- Avant synchronisation, ses campagnes sont intégrées à `db.fastingCampaigns`; les campagnes distantes reçues sont ensuite réinjectées dans le stockage du module.
+- Les campagnes actives sont horodatées lors de l'enregistrement afin de comparer les modifications locales et distantes.
+- Les droits d'écriture des campagnes de jeûne suivent le périmètre du module de prière (poste 1), avec administration complète pour l'administrateur.
+- Cette liaison est validée par analyse syntaxique JavaScript; elle n'a pas encore été testée sur une base Supabase réelle.
