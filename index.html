@@ -5389,13 +5389,13 @@ function openDonorSheet(cfg){
    +'<input type="search" id="dnSearch" placeholder="🔍 Rechercher un frère…" autocomplete="off">'
    +'<label class="check-row"><input type="checkbox" id="dnAll"><span>Afficher toutes les assemblées</span></label>'
    +'<div class="dn-head"><span>Frère / sœur</span>'+cfg.cols.map(c=>'<span>'+esc(c.l)+'</span>').join('')+'</div>'
-   +'<div class="dn-list" id="dnList">'+mem.map(m=>'<div class="dn-row" data-asm="'+esc(m.asm)+'" data-name="'+esc(memberName(m.id).toLowerCase())+'"><span class="nm">'+esc(memberName(m.id))+'</span>'+cfg.cols.map(c=>'<input type="number" inputmode="numeric" min="0" placeholder="0" data-dn="'+esc(m.id)+'" data-k="'+c.k+'" value="'+((vals[m.id]&&vals[m.id][c.k])||'')+'">').join('')+'</div>').join('')+'</div>'
+   +'<div class="dn-list" id="dnMemberList">'+mem.map(m=>'<div class="dn-row" data-asm="'+esc(m.asm)+'" data-name="'+esc(memberName(m.id).toLowerCase())+'"><span class="nm">'+esc(memberName(m.id))+'</span>'+cfg.cols.map(c=>'<input type="number" inputmode="numeric" min="0" placeholder="0" data-dn="'+esc(m.id)+'" data-k="'+c.k+'" value="'+((vals[m.id]&&vals[m.id][c.k])||'')+'">').join('')+'</div>').join('')+'</div>'
    +'<div class="dn-total" id="dnTotal"></div><div class="actions"><button class="btn" id="dnOk">Valider</button><button class="btn ghost" id="dnCancel">Annuler</button></div></div>');
   dnFilter(); dnTotals();
 }
 function dnFilter(){
   const q=($$('dnSearch')||{value:''}).value.trim().toLowerCase(), all=$$('dnAll')&&$$('dnAll').checked, asm=window.__dn&&window.__dn.cfg.asm;
-  document.querySelectorAll('#dnList .dn-row').forEach(function(r){ var okA=all||!asm||r.dataset.asm===asm, okQ=!q||r.dataset.name.indexOf(q)>=0; r.style.display=(okA&&okQ)?'':'none'; });
+  document.querySelectorAll('#dnMemberList .dn-row').forEach(function(r){ var okA=all||!asm||r.dataset.asm===asm, okQ=!q||r.dataset.name.indexOf(q)>=0; r.style.display=(okA&&okQ)?'':'none'; });
 }
 function dnTotals(){
   const d=window.__dn; if(!d||!$$('dnTotal')) return; const t={}; d.cfg.cols.forEach(function(c){t[c.k]=0;});
