@@ -4342,7 +4342,12 @@ function importMembers(input){
 }
 
 /* ---------- Init ---------- */
-function init(){ setTimeout(function(){try{initRoles();}catch(e){console.warn(e);}},400);
+function init(){ setTimeout(function(){initRoles().catch(e=>{
+    console.warn('Initialisation des comptes',e);
+    document.body.classList.add('auth-locked');
+    const portal=$('authPortal');if(portal){portal.classList.add('show');showAuthHome();}
+    const err=$('apLoginError');if(err)err.textContent='Vérification du compte impossible. Vérifiez votre connexion Internet puis réessayez.';
+  });},400);
   loadDB();
   repairMemberAssemblies();
   loadDark();
