@@ -46,3 +46,9 @@ Compléments du contrôle d'accès (7 décembre 2026)
 - Le changement du nom de la zone est réservé aux responsables habilités à modifier la structure.
 - L'accueil des comptes membre est isolé : il n'affiche plus les statistiques financières et les indicateurs globaux de la zone.
 - Ces protections côté interface complètent les règles RLS Supabase ; elles ne les remplacent pas.
+
+Contrôle complémentaire des actions sensibles (7 décembre 2026)
+- Les suppressions directes dans les listes (membres, disciples, activités, finances, collectes spéciales, comptes rendus, dîmes/offrandes, âmes, réunions de prière et baptêmes) vérifient le droit du module avant modification locale.
+- L'enregistrement des présences dominicales des âmes est réservé aux profils autorisés à modifier le suivi des âmes.
+- Le raccourci vers le tableau de bord détaillé n'est pas proposé dans l'accueil des membres.
+- Une matrice synthétique de 28 vérifications des droits par rôle/poste a été exécutée ; aucun écart dans les cas testés. Cette vérification ne remplace pas les essais réels avec Supabase/RLS.
