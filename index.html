@@ -1676,7 +1676,10 @@ async function cloudSyncNow(){
   const btn=$('cloudSyncModal')?.querySelector('.modal-actions button[onclick="cloudSyncNow()"]');if(btn){btn.disabled=true;btn.textContent='Synchronisation…';}
   try{
     const c=cloud(),{data:{session},error:se}=await c.auth.getSession();if(se)throw se;if(!session)throw new Error('Connectez-vous d’abord avec votre compte autorisé.');
-    await cloudPullStructure(c);await loadProfile();migrateLegacyDons();const maps=await cloudStructureMaps(c);let sent=0,received=0,updated=0;
+    await loadProfile();
+    const syncRole=roleCode();
+    if(!['admin','leader','member'].includes(syncRole))throw new Error(syncRole==='pending'?'Votre inscription doit être validée avant la synchronisation.':syncRole==='rejected'?'Ce compte n’est pas autorisé à synchroniser les données.':'Aucun profil CMCI actif n’est associé à ce compte.');
+    await cloudPullStructure(c);migrateLegacyDons();const maps=await cloudStructureMaps(c);let sent=0,received=0,updated=0;
     // Comparaison des dates avant écriture : une version distante plus récente n'est jamais écrasée par une copie locale ancienne.
     for(const [key,table] of CLOUD_TABLES){if(key==='gifts'&&!can('giftsView'))continue;
       const {data:remote,error}=await c.from(table).select('legacy_id,payload,updated_at').eq('zone_id',CLOUD_CONFIG.zoneId);if(error)throw new Error(table+' : '+error.message);
@@ -1755,6 +1758,7 @@ async function cloudPullStructure(c){
     c.from('sectors').select('id,name,sub_center_id').eq('zone_id',z),
     c.from('assemblies').select('id,name,sector_id,sub_center_id').eq('zone_id',z),
     c.from('members').select('assembly_id,sector_id,sub_center_id,payload').eq('zone_id',z).limit(3000)]);
+  for(const q of [sc,se,as,mm])if(q.error)throw new Error('Récupération de la structure impossible : '+q.error.message);
   const subL=new Map(),secL=new Map(),asmL=new Map();
   (mm.data||[]).forEach(r=>{const p=r.payload||{};if(r.sub_center_id&&p.subzone)subL.set(r.sub_center_id,p.subzone);if(r.sector_id&&p.loc)secL.set(r.sector_id,p.loc);if(r.assembly_id&&p.asm)asmL.set(r.assembly_id,p.asm);});
   const lid=(m,id)=>m.get(id)||('r_'+String(id).slice(0,8));
