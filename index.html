@@ -2940,7 +2940,7 @@ function activityForm(id){
     <label>Dirigeant / responsable de l'activité</label><input id="afResp" value="${esc(a.resp||'')}" placeholder="Nom du dirigeant">
     <label>Objet / description (facultatif)</label><input id="afTheme" value="${esc(a.theme||'')}" placeholder="Précision sur l'activité">
     <div class="card" style="padding:10px;margin-top:12px"><div class="flex-between"><b>Liste de présence</b><span class="text-small text-muted">${people.length} membre(s)</span></div><div id="afPresence" class="role-check-grid" style="margin-top:8px">${checks}</div></div>
-    <div class="card" style="padding:10px;margin-top:12px"><b>Frères d'autres zones / assemblées</b><div id="afVisitorRows"></div><div style="margin-top:6px"><button type="button" class="btn ghost sm" data-add-visitor="afVisitorRows">＋ Ajouter un frère d'une autre zone</button></div><datalist id="visitorZones"></datalist></div>
+    <div class="card" style="padding:10px;margin-top:12px"><b>Frères d'autres zones / assemblées</b><div id="afVisitorRows"></div><div style="margin-top:6px"><button type="button" class="btn ghost sm" data-add-visitor="afVisitorRows">＋ Ajouter un frère d'une autre zone</button></div></div>
     <div class="flex-between" style="margin-top:16px;"><span>${id ? `<button class="btn danger sm" onclick="deleteActivity('${id}')">Supprimer</button>` : ''}</span><span style="display:flex;gap:8px;"><button class="btn ghost" onclick="closeSheet()">Annuler</button><button class="btn" onclick="saveActivity('${id||''}')">Enregistrer</button></span></div>
   `);
   renderVisitorRows('afVisitorRows',a.visiteurs||[]);
