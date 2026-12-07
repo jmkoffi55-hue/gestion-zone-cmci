@@ -26,6 +26,7 @@ as $$
       select 1
       from public.app_profiles p
       where p.user_id = auth.uid()
+        and p.status = 'approved'
         and (
           p.role = 'admin'
           or (
