@@ -1691,10 +1691,21 @@ function mergeFastingStoreIntoDb(){
   if(!Array.isArray(db.fastingCampaigns))db.fastingCampaigns=[];
   const byId=new Map(db.fastingCampaigns.filter(x=>x&&x.id).map(x=>[String(x.id),x]));
   store.jeunes.forEach(source=>{
-    if(!source||typeof source!=='object'||!source.id)return;
-    const id=String(source.id),existing=byId.get(id);
-    if(!existing){const copy=JSON.parse(JSON.stringify(source));db.fastingCampaigns.push(copy);byId.set(id,copy);}
-    else if(Number(source.u||0)>Number(existing.u||0))Object.assign(existing,JSON.parse(JSON.stringify(source)));
+    if(!source||typeof source!=='object')return;
+    if(!source.id)source.id=uid();
+    const id=String(source.id);
+    let existing=byId.get(id);
+    if(!existing)existing=db.fastingCampaigns.find(x=>x&&String(x.titre||x.title||'').trim().toLowerCase()===String(source.titre||source.title||'').trim().toLowerCase()&&String(x.debut||x.startDate||'')===String(source.debut||source.startDate||'')&&String(x.type||'')===String(source.type||''));
+    if(!existing){
+      const copy=JSON.parse(JSON.stringify(source));db.fastingCampaigns.push(copy);byId.set(String(copy.id),copy);
+    }else{
+      existing.items=existing.items||{};
+      Object.entries(source.items||{}).forEach(([memberId,value])=>{if(!Object.prototype.hasOwnProperty.call(existing.items,memberId))existing.items[memberId]=value;});
+      if(Number(source.u||0)>Number(existing.u||0)){
+        const mergedItems=existing.items;Object.assign(existing,JSON.parse(JSON.stringify(source)));existing.items={...mergedItems,...(source.items||{})};
+      }
+      if(String(store.cur)===id)store.cur=String(existing.id||id);
+    }
   });
   return store;
 }
