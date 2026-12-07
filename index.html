@@ -3581,7 +3581,11 @@ function importFindDuplicate(c,x,existing,staged){
     const key=importNormText(importNameOf(c,x));
     if(key) for(const y of [...existing,...staged]){
       if(x.id && y.id===x.id) continue;
-      if(importNormText(importNameOf(c,y))===key) return {record:y,reason:'même nom de structure'};
+      if(importNormText(importNameOf(c,y))!==key) continue;
+      // Les secteurs et assemblées ne sont comparés qu'à l'intérieur de leur parent.
+      if(c==='loc' && String(x.subzone||'')!==String(y.subzone||'')) continue;
+      if(c==='asm' && String(x.loc||'')!==String(y.loc||'')) continue;
+      return {record:y,reason:c==='loc'?'même nom dans le même sous-centre':c==='asm'?'même nom dans le même secteur':'même nom de structure'};
     }
   }
   return null;
@@ -4118,13 +4122,24 @@ function applyImport(){
   if(unresolved) return alert('Importation bloquée : '+unresolved+' doublon(s) doivent être examinés. Choisissez « rapprocher » ou « conserver les deux » pour chaque cas.');
   const integrityErrors=validateImportPayload(j);
   if(integrityErrors.length) return alert('Importation bloquée : incohérences de rattachement détectées.\\n\\n'+integrityErrors.slice(0,12).map(x=>'• '+x).join('\\n')+(integrityErrors.length>12?'\\n… et '+(integrityErrors.length-12)+' autre(s).':''));
-  const unsupportedMerge=state.importDuplicateCases.some((c,i)=>state.importDuplicateDecisions[i]==='merge' && c.category!=='members');
-  if(unsupportedMerge) return alert('Rapprochement des structures non disponible dans cette étape. Pour préserver les rattachements, choisissez « conserver les deux » ou annulez l’importation.');
-  const memberMergeWithLinks=state.importDuplicateCases.some((c,i)=>{
-    if(c.category!=='members'||state.importDuplicateDecisions[i]!=='merge'||!c.incoming.id||String(c.incoming.id)===String(c.existing.id)) return false;
-    return ['souls','acts','fin','dimes','specialCollections','reports','prayers','prayerHours','baptemes'].some(cat=>(Array.isArray(j[cat])?j[cat]:[]).some(row=>row&&Object.values(row).some(v=>String(v)===String(c.incoming.id))));
+  // Construire les correspondances d'identifiants avant d'importer les données liées.
+  const idMaps={subzones:new Map(),loc:new Map(),asm:new Map(),members:new Map(),offerRubrics:new Map()};
+  state.importDuplicateCases.forEach((c,i)=>{
+    if(state.importDuplicateDecisions[i]==='merge' && c.incoming.id && c.existing.id)
+      idMaps[c.category]?.set(String(c.incoming.id),String(c.existing.id));
   });
-  if(memberMergeWithLinks) return alert('Rapprochement bloqué : des données importées semblent référencer l’identifiant de ce membre. Pour ne pas perdre leurs liens, choisissez provisoirement « conserver les deux ». Le transfert automatique des rattachements sera ajouté dans une prochaine étape.');
+  const remap=(category,row)=>{
+    const copy={...row};
+    const refs={loc:{subzone:'subzones'},asm:{loc:'loc'},members:{asm:'asm'},souls:{asm:'asm',destAsm:'asm'},acts:{asm:'asm'},fin:{asm:'asm'},dimes:{asm:'asm'},specialCollections:{asm:'asm'}};
+    Object.entries(refs[category]||{}).forEach(([field,target])=>{
+      const mapped=idMaps[target].get(String(copy[field]||''));
+      if(mapped) copy[field]=mapped;
+    });
+    if(category==='souls'){
+      ['memberId','member_id'].forEach(field=>{const mapped=idMaps.members.get(String(copy[field]||''));if(mapped)copy[field]=mapped;});
+    }
+    return copy;
+  };
   db.prayerHours=db.prayerHours||[];db.baptemes=db.baptemes||[];
   let N=0,K=0,D=0,S=0;
   const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes'];
@@ -4132,6 +4147,7 @@ function applyImport(){
     const staged=[];
     (Array.isArray(j[c])?j[c]:[]).forEach(x=>{
       if(!x || typeof x!=='object'){K++;return;}
+      x=remap(c,x);
       const i=(db[c]||[]).findIndex(y=>x.id && y.id===x.id);
       if(i>=0){
         if(JSON.stringify(db[c][i])===JSON.stringify(x)){S++;return;}
@@ -4148,7 +4164,7 @@ function applyImport(){
             const fields=['nom','pre','tel','birthDate','code','asm'];
             fields.forEach(field=>{
               const choice=(state.importMergeFields[idx]||{})[field]||'existing';
-              if(choice==='incoming' && x[field]!==undefined && x[field]!== '') duplicateCase.existing[field]=x[field];
+              if(choice==='incoming' && x[field]!==undefined && x[field]!== '') duplicateCase.existing[field]=field==='asm'?(idMaps.asm.get(String(x[field]))||x[field]):x[field];
             });
             duplicateCase.existing.hist=duplicateCase.existing.hist||[];
             if(x.hist&&Array.isArray(x.hist)) duplicateCase.existing.hist=[...duplicateCase.existing.hist,...x.hist];
