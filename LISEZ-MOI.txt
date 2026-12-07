@@ -52,3 +52,10 @@ Contrôle complémentaire des actions sensibles (7 décembre 2026)
 - L'enregistrement des présences dominicales des âmes est réservé aux profils autorisés à modifier le suivi des âmes.
 - Le raccourci vers le tableau de bord détaillé n'est pas proposé dans l'accueil des membres.
 - Une matrice synthétique de 28 vérifications des droits par rôle/poste a été exécutée ; aucun écart dans les cas testés. Cette vérification ne remplace pas les essais réels avec Supabase/RLS.
+
+
+Contrôle complémentaire du rapprochement hiérarchique (7 décembre 2026)
+- Lors de la synchronisation, un secteur dont le sous-centre distant n'est pas identifié reste non rattaché ; il n'est plus affecté automatiquement au premier sous-centre.
+- Le rapprochement des secteurs et assemblées exige désormais la correspondance du parent hiérarchique lorsque celui-ci est renseigné localement.
+- Un test synthétique avec des secteurs et assemblées portant des noms identiques dans deux sous-centres a validé les 5 cas vérifiés, y compris le refus de rattacher un secteur orphelin.
+- Ce test est simulé : il ne remplace pas une vérification avec les données réelles de Supabase.
