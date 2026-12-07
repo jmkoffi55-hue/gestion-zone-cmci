@@ -103,3 +103,10 @@ Contrôle complémentaire de l'interface (7 décembre 2026)
 - Correction d'un identifiant HTML dupliqué dans les listes de dons : la liste de dons enregistrés et la liste de membres du formulaire de collecte ont maintenant des identifiants distincts, avec filtre associé corrigé.
 - Analyse syntaxique JavaScript relancée après les deux corrections : aucune erreur.
 - La construction GitHub Pages de la branche de développement a réussi lors de l'exécution 47842162856. L'URL de prévisualisation isolée n'a pas encore été confirmée ; ne pas confondre ce résultat de construction avec une validation fonctionnelle ou une autorisation de publication en production.
+
+
+Verrouillage des comptes non validés (7 décembre 2026)
+- Un contrôle commun profileCanAct() refuse toute action de modification pour les profils en attente (pending) ou refusés (rejected).
+- Ce contrôle est appliqué aux droits d'écriture des modules, aux dons, à la validation des inscriptions et au module Enfants.
+- Matrice de tests synthétiques : 16/16 cas réussis, couvrant administrateurs, dirigeants, membres, profils en attente/refusés et anciens profils sans champ status.
+- Analyse syntaxique JavaScript : aucune erreur. La sécurité effective des données reste à imposer par les politiques RLS Supabase.
