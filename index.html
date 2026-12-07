@@ -3568,6 +3568,8 @@ function importMemberDuplicate(a,b){
 }
 function importNameOf(c,x){
   if(c==='members') return [x.nom||x.name||'',x.pre||x.prenoms||x.prenom||''].filter(Boolean).join(' ');
+  if(c==='gifts') return [x.memberId||'Membre',x.date||'',x.asm||''].filter(Boolean).join(' — ');
+  if(c==='giftTotals') return [x.asm||'Assemblée',x.date||''].filter(Boolean).join(' — ');
   return x.n||x.name||x.nom||'';
 }
 function importParentPath(c,x,source){
@@ -3591,7 +3593,7 @@ function importFindDuplicate(c,x,existing,staged,source){
     }
   }else if(c==='gifts'){
     const key=[x.asm,x.date,x.memberId].map(v=>String(v||'')).join('|');
-    if(key.replace(/\\|/g,'')) for(const y of [...existing,...staged]) if([y.asm,y.date,y.memberId].map(v=>String(v||'')).join('|')===key) return {record:y,reason:'même membre, même assemblée et même date'};
+    if(x.asm&&x.date&&x.memberId) for(const y of [...existing,...staged]) if([y.asm,y.date,y.memberId].map(v=>String(v||'')).join('|')===key) return {record:y,reason:'même membre, même assemblée et même date'};
   }else if(c==='giftTotals'){
     for(const y of [...existing,...staged]) if(String(x.asm||'')===String(y.asm||'')&&String(x.date||'')===String(y.date||'')) return {record:y,reason:'même assemblée et même date'};
   }else if(['subzones','loc','asm','offerRubrics'].includes(c)){
@@ -4098,7 +4100,7 @@ function saveAsm(id){
 function validateImportPayload(j){
   const errors=[];
   const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'];
-  const labels={subzones:'sous-centre',loc:'secteur',asm:'assemblée',members:'membre',souls:'suivi des âmes',acts:'activité',fin:'opération financière',dimes:'dîme',specialCollections:'collecte spéciale',reports:'compte rendu',prayers:'réunion de prière',prayerHours:'temps de prière',baptemes:'baptême'};
+  const labels={subzones:'sous-centre',loc:'secteur',asm:'assemblée',members:'membre',souls:'suivi des âmes',acts:'activité',fin:'opération financière',dimes:'dîme',offerRubrics:'rubrique d’offrande',specialCollections:'collecte spéciale',reports:'compte rendu',prayers:'réunion de prière',prayerHours:'temps de prière',baptemes:'baptême',gifts:'don à Dieu',giftTotals:'total des dons à Dieu'};
   const ids={};
   categories.forEach(c=>{
     ids[c]=new Set((db[c]||[]).map(x=>String(x.id||'')).filter(Boolean));
