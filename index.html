@@ -3523,9 +3523,9 @@ function renderTransfer(){
 }
 
 function renderImportHistory(){
-  $$('importHistory').innerHTML = db.imp.length
-    ? `<table class="grid-table"><thead><tr><th>Date</th><th>Source</th><th>Ajoutés</th><th>Conflits</th></tr></thead>
-       <tbody>${db.imp.map(i => `<tr><td>${esc(i.d)}</td><td>${esc(i.z)}</td><td>${i.n}</td><td>${i.k}</td></tr>`).join('')}</tbody></table>`
+  $('importHistory').innerHTML = db.imp.length
+    ? `<table class="grid-table"><thead><tr><th>Date</th><th>Source</th><th>Ajoutés</th><th>Conflits</th><th>Doublons écartés</th></tr></thead>
+       <tbody>${db.imp.map(i => `<tr><td>${esc(i.d)}</td><td>${esc(i.z)}</td><td>${i.n}</td><td>${i.k}</td><td>${i.doublons||0}</td></tr>`).join('')}</tbody></table>`
     : '<div class="empty">Aucun import.</div>';
 }
 
@@ -3585,7 +3585,7 @@ function importFindDuplicate(c,x,existing,staged){
 }
 function analyzeImportCategory(c,items){
   let n=0,s=0,k=0,d=0;
-  const staged=[];
+  const staged=[],details=[];
   (Array.isArray(items)?items:[]).forEach(x=>{
     if(!x || typeof x!=='object') { k++; return; }
     const ex=(db[c]||[]).find(y=>x.id && y.id===x.id);
@@ -3595,10 +3595,10 @@ function analyzeImportCategory(c,items){
       return;
     }
     const duplicate=importFindDuplicate(c,x,db[c]||[],staged);
-    if(duplicate){ d++; return; }
+    if(duplicate){ d++; details.push(importNameOf(c,x)+' — '+duplicate.reason); return; }
     n++; staged.push(x);
   });
-  return [c,n,s,k,d];
+  return [c,n,s,k,d,details];
 }
 
 function renderImportPreview(){
@@ -4104,16 +4104,17 @@ function importMembers(input){
       if(t[0]==='['||t[0]==='{'){ arr=JSON.parse(t); if(!Array.isArray(arr)) arr=arr.members||arr.db?.members||arr.data?.members||[]; }
       else arr=parseMembersCSV(t);
       if(!Array.isArray(arr)) throw new Error('Liste invalide');
-      let n=0; const createdAsm=[];
+      let n=0,d=0; const createdAsm=[],stagedMembers=[];
       arr.forEach(src=>{
         if(!src||!(src.nom||src.name||src.Nom)) return;
         const m={...src,nom:src.nom||src.name||src.Nom,pre:src.pre||src.prenoms||src.prenom||'',code:src.code||'',tel:src.tel||src.telephone||'',asm:src.asm||src.assemblee||'',fd:src.fd||src.faiseur||'',fdTel:src.fdTel||src.fd_tel||''};
-        if(db.members.some(x=>(m.id&&x.id===m.id)||(m.code&&x.code===m.code))) return;
+        if(db.members.some(x=>(m.id&&x.id===m.id)||(m.code&&importNormText(m.code)===importNormText(x.code)))) {d++;return;}
+        if(importFindDuplicate('members',m,db.members,stagedMembers)){d++;return;}
         if(m.asm&&!db.asm.some(a=>a.id===m.asm)){ let aid=asmIdFor(m.asm); if(!aid){ const lbl=String(m.asm).trim(); const na={id:uid(),n:lbl,loc:''}; db.asm.push(na); aid=na.id; createdAsm.push(lbl);} m.asm=aid; }
-        const birthDate=m.birthDate||m.dateNaissance||m.date_naissance||m.dateNaissanceMembre||''; const sex=getMemberSex(m); const normalized=Object.assign({id:'m_'+uid(),code:'',nom:'',pre:'',cat:'Adultes',tel:'',conv:'',integration:'',asm:(db.asm[0]||{}).id||'',fd:'',fdTel:'',hist:[]},m,{birthDate,cat:categoryFromBirthDate(birthDate)||m.cat||'Adultes',sex,asm:m.asm||(db.asm[0]||{}).id||''}); db.members.push(normalized);
+        const birthDate=m.birthDate||m.dateNaissance||m.date_naissance||m.dateNaissanceMembre||''; const sex=getMemberSex(m); const normalized=Object.assign({id:'m_'+uid(),code:'',nom:'',pre:'',cat:'Adultes',tel:'',conv:'',integration:'',asm:(db.asm[0]||{}).id||'',fd:'',fdTel:'',hist:[]},m,{birthDate,cat:categoryFromBirthDate(birthDate)||m.cat||'Adultes',sex,asm:m.asm||(db.asm[0]||{}).id||''}); db.members.push(normalized);stagedMembers.push(normalized);
         n++;
       });
-      persist(); toast('✓ '+n+' membre(s) ajouté(s), '+(arr.length-n)+' ignoré(s)'+(createdAsm.length?' — assemblée(s) créée(s) : '+[...new Set(createdAsm)].join(', '):''),6000); go('members-list');
+      persist(); toast('✓ '+n+' membre(s) ajouté(s), '+d+' doublon(s) écarté(s), '+(arr.length-n-d)+' ligne(s) ignorée(s)'+(createdAsm.length?' — assemblée(s) créée(s) : '+[...new Set(createdAsm)].join(', '):''),6000); go('members-list');
     }catch(err){ alert('Fichier invalide. Formats acceptés : JSON ou CSV avec une colonne nom.'); }
   };
   r.readAsText(f); input.value='';
