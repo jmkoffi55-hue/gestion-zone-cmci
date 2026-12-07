@@ -3605,10 +3605,13 @@ function renderImportPreview(){
   const N = { subzones:'Sous-centres', loc:'Secteurs', asm:'Assemblées', members:'Membres', souls:'Suivi des âmes', acts:'Activités', fin:'Finances', dimes:'Dîmes', offerRubrics:'Rubriques communes d’offrandes', specialCollections:'Collectes spéciales', reports:'Comptes rendus', prayers:'Anciennes réunions de prière', prayerHours:'Temps de prière individuelle', baptemes:'Baptêmes et brisements de liens' };
   const el = $$('importPreview');
   if (!state.importPreview) { el.innerHTML = ''; return; }
+  const duplicateDetails=state.importPreview.flatMap(x=>(x[5]||[]).map(v=>'<li>'+esc(v)+'</li>'));
+  const duplicateCount=state.importPreview.reduce((a,x)=>a+(x[5]||[]).length,0);
   el.innerHTML = `<table class="grid-table">
     <thead><tr><th>Données</th><th>Nouveaux</th><th>Identiques</th><th>Conflits</th><th>À vérifier</th></tr></thead>
-    <tbody>${state.importPreview.map(([c,n,s,k,d]) => `<tr><td>${N[c]||c}</td><td>${n}</td><td>${s}</td><td>${k}</td><td>${d||0}</td></tr>`).join('')}</tbody>
+    <tbody>${state.importPreview.map(([c,n,s,k,d]) => `<tr><td>${N[c]||c}</td><td>${n}</td><td>${s}</td><td>${k}</td><td>${d||0}</td></tr>`).join('')}
   </table>
+  ${duplicateCount ? '<div style="margin-top:10px;padding:10px;border:1px solid #d6a84b;border-radius:8px;"><b>Doublons possibles — non importés :</b><ul>'+duplicateDetails.slice(0,20).join('')+'</ul>'+(duplicateCount>20?'<small>Affichage limité aux 20 premiers cas.</small>':'')+'<small>Ces fiches ne sont pas fusionnées. Elles doivent être vérifiées avant un éventuel rapprochement.</small></div>' : ''}
   <label class="check-row" style="margin-top:12px;">
     <input type="checkbox" id="owConf">
     <span>Remplacer les conflits si version importée plus récente</span>
