@@ -3455,7 +3455,7 @@ function exportSoulsCSV(){const rows=[['Nom complet','Téléphone','Premier cont
 /* ---------- Paramètres de la zone ---------- */
 function updateZoneBrand(){
   const zone=(db.zone||"Zone spirituelle d'Attiékoi").trim();
-  const sub=$$$('tbSub'); if(sub) sub.textContent=zone+' · '+db.members.length+' membres';
+  const sub=$('tbSub'); if(sub) sub.textContent=zone+' · '+db.members.length+' membres';
   const hero=$$('homeZoneName'); if(hero) hero.textContent=zone;
   const footer=$$('footerZoneName'); if(footer) footer.textContent=zone;
 }
