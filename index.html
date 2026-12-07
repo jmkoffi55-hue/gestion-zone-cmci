@@ -1745,7 +1745,7 @@ async function loadProfile(){
   try{const c=cloud(),{data:{session}}=await c.auth.getSession();if(!session)return;
     const {data:p,error}=await c.from('app_profiles').select('role,assembly_id,full_name,level,post,unit_id,status').eq('user_id',session.user.id).maybeSingle();if(error)throw error;
     if(!p)return;
-    let localAsm=null;const aid=(p.level==='assembly'||!p.level)?(p.unit_id||p.assembly_id):null;
+    let localAsm=null;const aid=(p.role==='member'||p.level==='assembly'||!p.level)?(p.unit_id||p.assembly_id):null;
     if(aid){
       const {data:a,error:ae}=await c.from('assemblies').select('name,sector_id,sub_center_id').eq('id',aid).maybeSingle();
       if(ae)throw ae;
