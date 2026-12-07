@@ -18,7 +18,7 @@ jobs:
       - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Vérifier les scripts JavaScript et la PWA
         run: |
           node --input-type=module <<'NODE'
@@ -33,9 +33,7 @@ jobs:
             catch (error) { throw new Error('Script ' + (i + 1) + ' invalide : ' + error.message); }
           });
 
-          const sw = fs.readFileSync('sw.js', 'utf8');
-          new Function(sw);
-
+          new Function(fs.readFileSync('sw.js', 'utf8'));
           const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
           assert.ok(manifest.name && manifest.short_name, 'Nom PWA manquant');
           assert.ok(manifest.start_url && manifest.display, 'Configuration PWA incomplète');
@@ -44,6 +42,11 @@ jobs:
           }
           assert.match(html, /manifest\.webmanifest/, 'Manifest non référencé');
           assert.match(html, /serviceWorker\.register/, 'Service worker non enregistré');
-
           console.log('OK : ' + scripts.length + ' scripts, service worker, manifest et icônes vérifiés.');
           NODE
+      - name: Installer Playwright
+        run: npm install --no-save --no-package-lock playwright
+      - name: Installer Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Tester le portail dans un navigateur
+        run: node tests/smoke.mjs
