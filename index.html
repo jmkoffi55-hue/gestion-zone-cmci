@@ -1669,6 +1669,7 @@ function cloudEntityRows(key,arr,maps){
   if(key==='souls')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,destination_assembly_id:maps.asm.get(x.destinationAssembly||x.destination_assembly_id)||null,full_name:x.name||x.nom||x.full_name||null,phone:x.phone||x.tel||null,stage:x.stage||null,stage_date:cloudDate(x.stage_date||x.date)||null}));
   if(key==='acts')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,activity_date:cloudDate(x.date),activity_type:x.type||x.cat||'Autre'}));
   if(key==='reports')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,report_date:cloudDate(x.date)}));
+  if(key==='specialCollections')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,collection_date:cloudDate(x.date),title:x.title||'Collecte spéciale',amount:Number(x.amount||0)}));
   if(key==='prayers')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,meeting_date:cloudDate(x.date)}));
   if(key==='prayerHours')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,prayer_date:cloudDate(x.date),minutes:Number(x.minutes||x.duration||0)}));
   if(key==='fin')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,entry_date:cloudDate(x.date),entry_type:x.cat||x.type||'Autre',amount:Number(x.amount||x.montant||0)}));
@@ -1680,7 +1681,7 @@ function cloudEntityRows(key,arr,maps){
   if(key==='giftTotals')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,entry_date:cloudDate(x.date),tithe_amount:Number(x.dime||0),offering_amount:Number(x.offrande||0)}));
   return [];
 }
-const CLOUD_TABLES=[['members','members'],['souls','souls'],['acts','activities'],['reports','cult_reports'],['prayers','prayer_meetings'],['prayerHours','prayer_hours'],['fin','finance_entries'],['dimes','tithe_entries'],['offerRubrics','offering_rubrics'],['baptemes','baptism_records'],['fastingCampaigns','fasting_campaigns'],['gifts','god_gifts'],['giftTotals','gift_totals']];
+const CLOUD_TABLES=[['members','members'],['souls','souls'],['acts','activities'],['reports','cult_reports'],['prayers','prayer_meetings'],['prayerHours','prayer_hours'],['fin','finance_entries'],['dimes','tithe_entries'],['specialCollections','special_collections'],['offerRubrics','offering_rubrics'],['baptemes','baptism_records'],['fastingCampaigns','fasting_campaigns'],['gifts','god_gifts'],['giftTotals','gift_totals']];
 let _cloudSyncRunning=false;
 async function cloudSyncNow(){
   // Empêche deux synchronisations simultanées (auto-sync + clic utilisateur, ou double-clic).
@@ -1731,7 +1732,7 @@ function roleLabel(){const p=currentProfile();if(!p)return '';if(p.role==='membe
 const EDIT_POSTS={members:[3,4],souls:[3],bapteme:[3],reports:[1,3],activities:[1],prayers:[1],finance:[2],dons:[2]};
 function canEditModule(m){const p=currentProfile();if(!p)return false;if(p.role==='admin')return true;if(m==='structure')return p.level==='zone'&&p.post===1;return (EDIT_POSTS[m]||[]).includes(p.post);}
 function can(w){const p=currentProfile();if(!p)return false;if(p.role==='admin')return true;return w==='gifts'?p.post===2:(w==='giftsView'?[1,2].includes(p.post):false);}
-const TABLE_MODULE={members:'members',souls:'souls',baptemes:'bapteme',reports:'reports',acts:'activities',prayers:'prayers',prayerHours:'prayers',fin:'finance',dimes:'finance',gifts:'dons',giftTotals:'dons'};
+const TABLE_MODULE={members:'members',souls:'souls',baptemes:'bapteme',reports:'reports',acts:'activities',prayers:'prayers',prayerHours:'prayers',fin:'finance',dimes:'finance',specialCollections:'finance',gifts:'dons',giftTotals:'dons'};
 function canWriteKey(k){return canEditModule(TABLE_MODULE[k]||'structure');}
 function tabAllowed(t){const r=roleCode(),p=currentProfile();if(r==='admin'||t==='home')return true;if(t==='community')return ['member','leader'].includes(r);if(t==='dons')return r==='member'||(r==='leader'&&can('giftsView'));if(t==='children')return r==='leader'&&p.post===4;if(t==='bilan')return r==='leader';if(r!=='leader')return false;if(t==='inscr')return canValidate();if(t==='transfer')return false;if(t==='structure')return canEditModule('structure');return true;}
 function visibleTabs(){return TABS.filter(t=>tabAllowed(t[0]));}
