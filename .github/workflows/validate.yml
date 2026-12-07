@@ -26,11 +26,11 @@ jobs:
           import assert from 'node:assert/strict';
 
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
           assert.ok(scripts.length > 0, 'Aucun script trouvé dans index.html');
           scripts.forEach((match, i) => {
             try { new Function(match[1]); }
-            catch (error) { throw new Error(`Script ${i + 1} invalide : ${error.message}`); }
+            catch (error) { throw new Error(\`Script \${i + 1} invalide : \${error.message}\`); }
           });
 
           const sw = fs.readFileSync('sw.js', 'utf8');
@@ -40,10 +40,10 @@ jobs:
           assert.ok(manifest.name && manifest.short_name, 'Nom PWA manquant');
           assert.ok(manifest.start_url && manifest.display, 'Configuration PWA incomplète');
           for (const icon of manifest.icons ?? []) {
-            assert.ok(fs.existsSync(icon.src), `Icône introuvable : ${icon.src}`);
+            assert.ok(fs.existsSync(icon.src), \`Icône introuvable : \${icon.src}\`);
           }
-          assert.match(html, /manifest\\.webmanifest/, 'Manifest non référencé');
-          assert.match(html, /serviceWorker\\.register/, 'Service worker non enregistré');
+          assert.match(html, /manifest\.webmanifest/, 'Manifest non référencé');
+          assert.match(html, /serviceWorker\.register/, 'Service worker non enregistré');
 
-          console.log(`OK : ${scripts.length} scripts, service worker, manifest et icônes vérifiés.`);
+          console.log(\`OK : \${scripts.length} scripts, service worker, manifest et icônes vérifiés.\`);
           NODE
