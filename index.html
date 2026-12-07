@@ -1450,7 +1450,7 @@ body.auth-locked #toolbar,body.auth-locked #tabsWrap,body.auth-locked #main{disp
         <div id="adminPasswordWrap"><label for="adminPassword">Mot de passe</label><input id="adminPassword" type="password" autocomplete="off" placeholder="Saisir le mot de passe"></div>
         <button class="btn" id="btnAdminUnlock" style="margin-top:10px">Accéder à l’importation</button>
       </div>
-      <div id="adminImportArea" hidden><p class="tag" id="adminAccessTag">Accès autorisé</p><p class="text-small text-muted">Formats acceptés : transfert V17 (JSON), sauvegarde complète V17 et sauvegarde autonome du module Jeûne. Les données sont rapprochées sans remplacer toute la base.</p><input type="file" accept=".json,application/json" id="importFile"><div id="importPreview" style="margin-top:12px;"></div><div class="row" id="zoneReportDates" style="margin-top:12px"><div><label>Rapport du (facultatif)</label><input type="date" id="zoneReportStart"></div><div><label>Au (facultatif)</label><input type="date" id="zoneReportEnd"></div></div><div class="actions" style="margin-top:12px"><button class="btn" id="btnZoneReport">Générer le rapport de zone</button><button class="btn ghost" id="btnAdminLock">Verrouiller</button></div></div>
+      <div id="adminImportArea" hidden><p class="tag" id="adminAccessTag">Accès autorisé</p><input type="file" accept=".json,application/json" id="importFile"><div id="importPreview" style="margin-top:12px;"></div><div class="row" id="zoneReportDates" style="margin-top:12px"><div><label>Rapport du (facultatif)</label><input type="date" id="zoneReportStart"></div><div><label>Au (facultatif)</label><input type="date" id="zoneReportEnd"></div></div><div class="actions" style="margin-top:12px"><button class="btn" id="btnZoneReport">Générer le rapport de zone</button><button class="btn ghost" id="btnAdminLock">Verrouiller</button></div></div>
     </div>
 
     <div class="card">
@@ -1569,7 +1569,7 @@ function cloud(){
   if(!cloudClient){
     cloudClient=window.supabase.createClient(CLOUD_CONFIG.url,CLOUD_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
     cloudClient.auth.onAuthStateChange((event,session)=>{
-      if(event==='SIGNED_OUT'&&!session){localStorage.removeItem('sz_profile');document.body.classList.add('auth-locked');const portal=$('authPortal');if(portal)portal.classList.add('show');}
+      if(event==='SIGNED_OUT'&&!session){document.body.classList.add('auth-locked');const portal=$$('authPortal');if(portal)portal.classList.add('show');}
     });
   }
   return cloudClient;
@@ -1644,22 +1644,9 @@ async function cloudStructureMaps(client){
     client.from('assemblies').select('id,name,sector_id,sub_center_id').eq('zone_id',zone)
   ]);
   for(const r of [scR,seR,asR])if(r.error)throw r.error;
-  const norm=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  (db.subzones||[]).forEach(x=>{const hit=(scR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name));if(hit)maps.sub.set(x.id,hit.id);});
-  (db.loc||[]).forEach(x=>{
-    const hasParent=!!x.subzone,parent=maps.sub.get(x.subzone)||null;
-    // Si le sous-centre parent n'est pas identifié, ne jamais rattacher par le seul nom.
-    if(hasParent&&!parent)return;
-    const hit=(seR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name)&&(!hasParent||y.sub_center_id===parent));
-    if(hit)maps.sector.set(x.id,hit.id);
-  });
-  (db.asm||[]).forEach(x=>{
-    const hasParent=!!x.loc,parentSector=maps.sector.get(x.loc)||null;
-    // Même règle pour les assemblées : le secteur parent doit correspondre.
-    if(hasParent&&!parentSector)return;
-    const hit=(asR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name)&&(!hasParent||y.sector_id===parentSector));
-    if(hit)maps.asm.set(x.id,hit.id);
-  });
+  (db.subzones||[]).forEach(x=>{const hit=(scR.data||[]).find(y=>y.name.toLowerCase()===String(x.n||x.name||'').toLowerCase());if(hit)maps.sub.set(x.id,hit.id);});
+  (db.loc||[]).forEach(x=>{const hit=(seR.data||[]).find(y=>y.name.toLowerCase()===String(x.n||x.name||'').toLowerCase());if(hit)maps.sector.set(x.id,hit.id);});
+  (db.asm||[]).forEach(x=>{const hit=(asR.data||[]).find(y=>y.name.toLowerCase()===String(x.n||x.name||'').toLowerCase());if(hit)maps.asm.set(x.id,hit.id);});
   return maps;
 }
 function cloudEntityRows(key,arr,maps){
@@ -1669,7 +1656,6 @@ function cloudEntityRows(key,arr,maps){
   if(key==='souls')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,destination_assembly_id:maps.asm.get(x.destinationAssembly||x.destination_assembly_id)||null,full_name:x.name||x.nom||x.full_name||null,phone:x.phone||x.tel||null,stage:x.stage||null,stage_date:cloudDate(x.stage_date||x.date)||null}));
   if(key==='acts')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,activity_date:cloudDate(x.date),activity_type:x.type||x.cat||'Autre'}));
   if(key==='reports')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,report_date:cloudDate(x.date)}));
-  if(key==='specialCollections')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,collection_date:cloudDate(x.date),title:x.title||'Collecte spéciale',amount:Number(x.amount||0)}));
   if(key==='prayers')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,meeting_date:cloudDate(x.date)}));
   if(key==='prayerHours')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,prayer_date:cloudDate(x.date),minutes:Number(x.minutes||x.duration||0)}));
   if(key==='fin')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,entry_date:cloudDate(x.date),entry_type:x.cat||x.type||'Autre',amount:Number(x.amount||x.montant||0)}));
@@ -1681,52 +1667,12 @@ function cloudEntityRows(key,arr,maps){
   if(key==='giftTotals')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,entry_date:cloudDate(x.date),tithe_amount:Number(x.dime||0),offering_amount:Number(x.offrande||0)}));
   return [];
 }
-const CLOUD_TABLES=[['members','members'],['souls','souls'],['acts','activities'],['reports','cult_reports'],['prayers','prayer_meetings'],['prayerHours','prayer_hours'],['fin','finance_entries'],['dimes','tithe_entries'],['specialCollections','special_collections'],['offerRubrics','offering_rubrics'],['baptemes','baptism_records'],['fastingCampaigns','fasting_campaigns'],['gifts','god_gifts'],['giftTotals','gift_totals']];
-function readFastingStore(){
-  try{const raw=JSON.parse(localStorage.getItem('jeune_ahoue_v1')||'null');return raw&&typeof raw==='object'&&Array.isArray(raw.jeunes)?raw:{assemblee:"Zone spirituelle d'Attiékoi",jeunes:[],cur:''};}
-  catch(e){return {assemblee:"Zone spirituelle d'Attiékoi",jeunes:[],cur:''};}
-}
-function mergeFastingStoreIntoDb(){
-  const store=readFastingStore();
-  if(!Array.isArray(db.fastingCampaigns))db.fastingCampaigns=[];
-  const byId=new Map(db.fastingCampaigns.filter(x=>x&&x.id).map(x=>[String(x.id),x]));
-  store.jeunes.forEach(source=>{
-    if(!source||typeof source!=='object')return;
-    if(!source.id)source.id=uid();
-    const id=String(source.id);
-    let existing=byId.get(id);
-    if(!existing)existing=db.fastingCampaigns.find(x=>x&&String(x.titre||x.title||'').trim().toLowerCase()===String(source.titre||source.title||'').trim().toLowerCase()&&String(x.debut||x.startDate||'')===String(source.debut||source.startDate||'')&&String(x.type||'')===String(source.type||''));
-    if(!existing){
-      const copy=JSON.parse(JSON.stringify(source));db.fastingCampaigns.push(copy);byId.set(String(copy.id),copy);
-    }else{
-      existing.items=existing.items||{};
-      Object.entries(source.items||{}).forEach(([memberId,value])=>{if(!Object.prototype.hasOwnProperty.call(existing.items,memberId))existing.items[memberId]=value;});
-      if(Number(source.u||0)>Number(existing.u||0)){
-        const mergedItems=existing.items;Object.assign(existing,JSON.parse(JSON.stringify(source)));existing.items={...mergedItems,...(source.items||{})};
-      }
-      if(String(store.cur)===id)store.cur=String(existing.id||id);
-    }
-  });
-  return store;
-}
-function persistFastingStoreFromDb(previous){
-  const campaigns=Array.isArray(db.fastingCampaigns)?db.fastingCampaigns.filter(x=>x&&typeof x==='object'&&x.id):[];
-  const cur=campaigns.some(x=>String(x.id)===String(previous.cur))?previous.cur:(campaigns[0]?.id||'');
-  try{localStorage.setItem('jeune_ahoue_v1',JSON.stringify({assemblee:previous.assemblee||"Zone spirituelle d'Attiékoi",jeunes:campaigns,cur}));return true;}
-  catch(e){throw new Error('Les campagnes de jeûne ont été synchronisées en mémoire, mais leur enregistrement local a échoué : '+(e.message||e));}
-}
-let _cloudSyncRunning=false;
+const CLOUD_TABLES=[['members','members'],['souls','souls'],['acts','activities'],['reports','cult_reports'],['prayers','prayer_meetings'],['prayerHours','prayer_hours'],['fin','finance_entries'],['dimes','tithe_entries'],['offerRubrics','offering_rubrics'],['baptemes','baptism_records'],['fastingCampaigns','fasting_campaigns'],['gifts','god_gifts'],['giftTotals','gift_totals']];
 async function cloudSyncNow(){
-  // Empêche deux synchronisations simultanées (auto-sync + clic utilisateur, ou double-clic).
-  if(_cloudSyncRunning)return;
-  _cloudSyncRunning=true;
-  const btn=$('cloudSyncModal')?.querySelector('.modal-actions button[onclick="cloudSyncNow()"]');if(btn){btn.disabled=true;btn.textContent='Synchronisation…';}
+  const btn=$$('cloudSyncModal')?.querySelector('.modal-actions button[onclick="cloudSyncNow()"]');if(btn){btn.disabled=true;btn.textContent='Synchronisation…';}
   try{
     const c=cloud(),{data:{session},error:se}=await c.auth.getSession();if(se)throw se;if(!session)throw new Error('Connectez-vous d’abord avec votre compte autorisé.');
-    await loadProfile();
-    const syncRole=roleCode();
-    if(!['admin','leader','member'].includes(syncRole))throw new Error(syncRole==='pending'?'Votre inscription doit être validée avant la synchronisation.':syncRole==='rejected'?'Ce compte n’est pas autorisé à synchroniser les données.':'Aucun profil CMCI actif n’est associé à ce compte.');
-    await cloudPullStructure(c);migrateLegacyDons();const fastingStore=mergeFastingStoreIntoDb();const maps=await cloudStructureMaps(c);let sent=0,received=0,updated=0;
+    await cloudPullStructure(c);await loadProfile();migrateLegacyDons();const maps=await cloudStructureMaps(c);let sent=0,received=0,updated=0;
     // Comparaison des dates avant écriture : une version distante plus récente n'est jamais écrasée par une copie locale ancienne.
     for(const [key,table] of CLOUD_TABLES){if(key==='gifts'&&!can('giftsView'))continue;
       const {data:remote,error}=await c.from(table).select('legacy_id,payload,updated_at').eq('zone_id',CLOUD_CONFIG.zoneId);if(error)throw new Error(table+' : '+error.message);
@@ -1744,11 +1690,11 @@ async function cloudSyncNow(){
       db[key]=local;
       if(toWrite.length&&canWriteKey(key)){const rows=cloudEntityRows(key,toWrite,maps);if(rows.length){const {error:upErr}=await c.from(table).upsert(rows,{onConflict:'legacy_id'});if(upErr)throw new Error(table+' : '+upErr.message);sent+=rows.length;}}
     }
-    persistFastingStoreFromDb(fastingStore);persist();if(typeof renderNav==='function')renderNav();if(typeof go==='function'&&state.tab)go(state.tab);
+    persist();if(typeof renderNav==='function')renderNav();if(typeof go==='function'&&state.tab)go(state.tab);
     const msg='Synchronisation terminée : '+sent+' envoyés, '+received+' nouveaux reçus, '+updated+' actualisés depuis la base centrale.';
     if($$('cloudStatus'))$$('cloudStatus').textContent=msg;toast('✓ '+msg,6000);
   }catch(e){alert('Synchronisation interrompue : '+(e.message||e)+'\n\nVos données locales sont conservées.');}
-  finally{_cloudSyncRunning=false;if(btn){btn.disabled=false;btn.textContent='🔄 Synchroniser maintenant';}}
+  finally{if(btn){btn.disabled=false;btn.textContent='🔄 Synchroniser maintenant';}}
 }
 
 
@@ -1763,53 +1709,24 @@ function currentProfile(){try{const p=JSON.parse(localStorage.getItem('sz_profil
 function roleCode(){const p=currentProfile();if(!p)return 'none';if(p.status==='pending'||p.status==='rejected')return p.status;return p.role==='admin'?'admin':(p.role==='member'?'member':'leader');}
 function roleLabel(){const p=currentProfile();if(!p)return '';if(p.role==='member')return ' · Membre';return ' · '+(p.role==='admin'?'Administrateur':(POSTS[p.post]||'')+' — '+(LEVELS[p.level]||''));}
 const EDIT_POSTS={members:[3,4],souls:[3],bapteme:[3],reports:[1,3],activities:[1],prayers:[1],finance:[2],dons:[2]};
-function profileCanAct(p){return !!p&&p.status!=='pending'&&p.status!=='rejected';}
-function canEditModule(m){const p=currentProfile();if(!profileCanAct(p))return false;if(p.role==='admin')return true;if(p.role!=='leader')return false;const post=Number(p.post);if(m==='structure')return p.level==='zone'&&post===1;return (EDIT_POSTS[m]||[]).includes(post);}
-function can(w){const p=currentProfile();if(!profileCanAct(p))return false;if(p.role==='admin')return true;if(p.role!=='leader')return false;const post=Number(p.post);return w==='gifts'?post===2:(w==='giftsView'?[1,2].includes(post):false);}
-const TABLE_MODULE={members:'members',souls:'souls',baptemes:'bapteme',reports:'reports',acts:'activities',prayers:'prayers',prayerHours:'prayers',fastingCampaigns:'prayers',fin:'finance',dimes:'finance',specialCollections:'finance',gifts:'dons',giftTotals:'dons'};
+function canEditModule(m){const p=currentProfile();if(!p)return false;if(p.role==='admin')return true;if(m==='structure')return p.level==='zone'&&p.post===1;return (EDIT_POSTS[m]||[]).includes(p.post);}
+function can(w){const p=currentProfile();if(!p)return false;if(p.role==='admin')return true;return w==='gifts'?p.post===2:(w==='giftsView'?[1,2].includes(p.post):false);}
+const TABLE_MODULE={members:'members',souls:'souls',baptemes:'bapteme',reports:'reports',acts:'activities',prayers:'prayers',prayerHours:'prayers',fin:'finance',dimes:'finance',gifts:'dons',giftTotals:'dons'};
 function canWriteKey(k){return canEditModule(TABLE_MODULE[k]||'structure');}
-function tabAllowed(t){const r=roleCode(),p=currentProfile();if(r==='admin'||t==='home')return true;if(t==='community')return ['member','leader'].includes(r);if(t==='dons')return r==='member'||(r==='leader'&&can('giftsView'));if(r!=='leader')return false;const post=Number(p?.post);if(t==='stats')return true;if(t==='children')return post===4;if(t==='bilan')return [1,3,4].includes(post);if(t==='members')return [3,4].includes(post);if(t==='rencontres')return [1,3].includes(post);if(t==='souls'||t==='bapteme')return post===3;if(t==='finance')return post===2;if(t==='inscr')return canValidate();if(t==='structure')return canEditModule('structure');if(t==='analysis')return [1,2,3].includes(post);if(t==='transfer')return false;return false;}
+function tabAllowed(t){const r=roleCode(),p=currentProfile();if(r==='admin'||t==='home')return true;if(t==='community')return ['member','leader'].includes(r);if(t==='dons')return ['member','leader'].includes(r);if(t==='children')return r==='leader'&&p.post===4;if(t==='bilan')return r==='leader'||r==='admin';if(r!=='leader')return false;if(t==='inscr')return canValidate();if(t==='dons')return can('giftsView');if(t==='transfer')return false;if(t==='structure')return canEditModule('structure');return true;}
 function visibleTabs(){return TABS.filter(t=>tabAllowed(t[0]));}
 let _locks=false;
 function applySaveLocks(){if(_locks)return;_locks=true;
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#btnAddMember,#btnSaveReport');if(!b)return;const m=b.id==='btnAddMember'?'members':'reports';if(!canEditModule(m)){e.stopImmediatePropagation();e.preventDefault();alert('Lecture seule : cette saisie n’est pas autorisée pour votre poste.');}},true);
-  const guarded=[['saveActivity','activities'],['deleteActivity','activities'],['saveFinance','finance'],['deleteFinance','finance'],['saveSpecialCollection','finance'],['saveSoul','souls'],['saveBapteme','bapteme'],['savePrayerHour','prayers'],['deletePrayerHour','prayers'],['saveDon','dons'],['delDon','dons'],['saveZoneSettings','structure'],['saveLoc','structure'],['deleteLoc','structure'],['saveAsm','structure'],['deleteAsm','structure'],['saveSubzone','structure'],['deleteSubzone','structure'],['saveZoneName','structure']];
-  guarded.forEach(([f,m])=>{const o=window[f];if(typeof o!=='function')return;window[f]=function(){if(!canEditModule(m)){alert('Lecture seule : cette saisie n’est pas autorisée pour votre poste.');return;}return o.apply(this,arguments);};});
-  const childSave=window.saveChild;if(typeof childSave==='function')window.saveChild=function(){if(typeof childCanManage==='function'&&!childCanManage()){alert('Saisie réservée au responsable des enfants ou à l’administrateur.');return;}return childSave.apply(this,arguments);};
-  ['decideReg','promoteMember'].forEach(f=>{const o=window[f];if(typeof o!=='function')return;window[f]=function(){if(typeof canValidate!=='function'||!canValidate()){alert('Action réservée à l’administrateur ou au dirigeant N°1.');return;}return o.apply(this,arguments);};});
-}
+  [['saveActivity','activities'],['saveFinance','finance'],['saveSpecialCollection','finance'],['saveSoul','souls'],['saveBapteme','bapteme'],['savePrayerHour','prayers'],['saveDon','dons']].forEach(([f,m])=>{const o=window[f];if(typeof o!=='function')return;window[f]=function(){if(!canEditModule(m)){alert('Lecture seule : cette saisie n’est pas autorisée pour votre poste.');return;}return o.apply(this,arguments);};});}
 async function loadProfile(){
-  // Le profil local ne doit jamais survivre à un changement de compte ou à une erreur réseau.
-  localStorage.removeItem('sz_profile');
   try{const c=cloud(),{data:{session}}=await c.auth.getSession();if(!session)return;
     const {data:p,error}=await c.from('app_profiles').select('role,assembly_id,full_name,level,post,unit_id,status').eq('user_id',session.user.id).maybeSingle();if(error)throw error;
-    if(!p)return;
-    let localAsm=null;const aid=(p.role==='member'||p.level==='assembly'||!p.level)?(p.unit_id||p.assembly_id):null;
-    if(aid){
-      const {data:a,error:ae}=await c.from('assemblies').select('name,sector_id,sub_center_id').eq('id',aid).maybeSingle();
-      if(ae)throw ae;
-      let sectorName='',subName='';
-      if(a?.sector_id){
-        const {data:sec,error:se}=await c.from('sectors').select('name,sub_center_id').eq('id',a.sector_id).maybeSingle();
-        if(se)throw se;sectorName=sec?.name||'';
-        if(!a.sub_center_id&&sec?.sub_center_id)a.sub_center_id=sec.sub_center_id;
-      }
-      if(a?.sub_center_id){
-        const {data:sub,error:sue}=await c.from('sub_centers').select('name').eq('id',a.sub_center_id).maybeSingle();
-        if(sue)throw sue;subName=sub?.name||'';
-      }
-      const norm=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-      const hit=(db.asm||[]).find(x=>{
-        if(norm(x.n||x.name)!==norm(a?.name))return false;
-        const loc=(db.loc||[]).find(l=>l.id===x.loc);
-        if(sectorName&&norm(loc?.n)!==norm(sectorName))return false;
-        if(subName){const parent=(db.subzones||[]).find(z=>z.id===loc?.subzone);if(norm(parent?.n)!==norm(subName))return false;}
-        return true;
-      });
-      localAsm=hit?.id||null;
-    }
+    if(!p){localStorage.removeItem('sz_profile');return;}
+    let localAsm=null;const aid=(p.level==='assembly'||!p.level)?(p.unit_id||p.assembly_id):null;
+    if(aid){const {data:a}=await c.from('assemblies').select('name').eq('id',aid).maybeSingle();const hit=(db.asm||[]).find(x=>String(x.n||x.name||'').toLowerCase()===String(a?.name||'').toLowerCase());localAsm=hit?.id||null;}
     localStorage.setItem('sz_profile',JSON.stringify({status:p.status||'approved',role:p.role,post:p.post,level:p.level,name:p.full_name||'',unitId:p.unit_id||null,assemblyId:p.assembly_id||null,localAsm}));
-  }catch(e){localStorage.removeItem('sz_profile');console.warn('Profil',e);}
+  }catch(e){console.warn('Profil',e);}
 }
 function applyRoleUI(){if(!tabAllowed(state.tab))state.tab='home';renderNav();document.querySelectorAll('.adm-only').forEach(e=>{e.hidden=roleCode()!=='admin';});}
 async function initRoles(){
@@ -1832,29 +1749,15 @@ async function cloudPullStructure(c){
     c.from('sectors').select('id,name,sub_center_id').eq('zone_id',z),
     c.from('assemblies').select('id,name,sector_id,sub_center_id').eq('zone_id',z),
     c.from('members').select('assembly_id,sector_id,sub_center_id,payload').eq('zone_id',z).limit(3000)]);
-  for(const q of [sc,se,as,mm])if(q.error)throw new Error('Récupération de la structure impossible : '+q.error.message);
   const subL=new Map(),secL=new Map(),asmL=new Map();
   (mm.data||[]).forEach(r=>{const p=r.payload||{};if(r.sub_center_id&&p.subzone)subL.set(r.sub_center_id,p.subzone);if(r.sector_id&&p.loc)secL.set(r.sector_id,p.loc);if(r.assembly_id&&p.asm)asmL.set(r.assembly_id,p.asm);});
   const lid=(m,id)=>m.get(id)||('r_'+String(id).slice(0,8));
   (sc.data||[]).forEach(r=>{if(!db.subzones.some(x=>nm(x.n)===nm(r.name)))db.subzones.push({id:lid(subL,r.id),n:r.name});});
-  (se.data||[]).forEach(r=>{
-    const sub=(sc.data||[]).find(x=>x.id===r.sub_center_id),sz=sub&&db.subzones.find(x=>nm(x.n)===nm(sub.name));
-    const parentId=sz?sz.id:'';
-    if(db.loc.some(x=>nm(x.n)===nm(r.name)&&String(x.subzone||'')===String(parentId||'')))return;
-    db.loc.push({id:lid(secL,r.id),n:r.name,subzone:parentId||''});
-  });
-  (as.data||[]).forEach(r=>{
-    const sec=(se.data||[]).find(x=>x.id===r.sector_id);
-    const secSub=sec&&(sc.data||[]).find(x=>x.id===sec.sub_center_id);
-    const secSubLocal=secSub&&db.subzones.find(x=>nm(x.n)===nm(secSub.name));
-    const lc=sec&&db.loc.find(x=>nm(x.n)===nm(sec.name)&&String(x.subzone||'')===String(secSubLocal?.id||''));
-    const parentId=lc?lc.id:'';
-    if(db.asm.some(x=>nm(x.n)===nm(r.name)&&String(x.loc||'')===String(parentId)))return;
-    db.asm.push({id:lid(asmL,r.id),n:r.name,loc:parentId});
-  });
+  (se.data||[]).forEach(r=>{if(db.loc.some(x=>nm(x.n)===nm(r.name)))return;const sub=(sc.data||[]).find(x=>x.id===r.sub_center_id),sz=sub&&db.subzones.find(x=>nm(x.n)===nm(sub.name));db.loc.push({id:lid(secL,r.id),n:r.name,subzone:sz?sz.id:(db.subzones[0]||{}).id});});
+  (as.data||[]).forEach(r=>{if(db.asm.some(x=>nm(x.n)===nm(r.name)))return;const sec=(se.data||[]).find(x=>x.id===r.sector_id),lc=sec&&db.loc.find(x=>nm(x.n)===nm(sec.name));db.asm.push({id:lid(asmL,r.id),n:r.name,loc:lc?lc.id:''});});
 }
 /* ---------- Inscriptions libres avec validation (v20) ---------- */
-function canValidate(){const p=currentProfile();return profileCanAct(p)&&(p.role==='admin'||(p.role==='leader'&&Number(p.post)===1));}
+function canValidate(){const p=currentProfile();return !!p&&(p.role==='admin'||p.post===1);}
 function regLink(id){return location.origin+location.pathname+'?asm='+id;}
 function portalNormalizePhone(v){
   let n=String(v||'').replace(/[^0-9+]/g,'');
@@ -1919,7 +1822,6 @@ async function enterAuthenticatedApp(){
   if(typeof cloudSyncNow==='function'&&rc!=='pending'&&rc!=='rejected'){try{await cloudSyncNow();}catch(e){console.warn('Synchronisation automatique',e);}}
 }
 async function renderInscr(){
-  if(!canValidate()){toast('Accès réservé à l’administrateur ou au dirigeant N°1.');go('home');return;}
   const c=cloud();let asm=[],sec=[],sub=[];
   try{asm=(await c.from('assemblies').select('id,name')).data||[];sec=(await c.from('sectors').select('id,name')).data||[];sub=(await c.from('sub_centers').select('id,name')).data||[];}catch(e){}
   const nm=id=>(asm.find(a=>a.id===id)||{}).name||'—';
@@ -2069,9 +1971,6 @@ const state = {
   pickerTarget: null,
   importData: null,
   importPreview: null,
-  importDuplicateCases: [],
-  importDuplicateDecisions: {},
-  importMergeFields: {},
   jeuneMounted: false,
 };
 
@@ -2507,7 +2406,7 @@ function renderNav(){
   const grid = $$('homeGrid');
   if (grid) grid.innerHTML = visibleTabs().filter(t => t[0] !== 'home').map(([k,i,l]) =>
     `<button class="home-card${k==='members'?' wide':''}" data-tab="${k}"><span class="ico">${i}</span><span class="tx"><b>${l}</b><small>${TAB_SUB[k]||''}</small></span></button>`
-  ).join('') + (roleCode()==='member'?'':`<button class="home-card" data-tab="stats"><span class="ico">📊</span><span class="tx"><b>Tableau de bord détaillé</b><small>Indicateurs et bilan rapide par assemblée</small></span></button>`);
+  ).join('') + `<button class="home-card" data-tab="stats"><span class="ico">📊</span><span class="tx"><b>Tableau de bord détaillé</b><small>Indicateurs et bilan rapide par assemblée</small></span></button>`;
   if (grid) grid.querySelectorAll('button').forEach(b => { b.onclick = () => go(b.dataset.tab); });
   if (state.tab === 'home') { wrap.hidden = true; nav.innerHTML = ''; return; }
   wrap.hidden = false;
@@ -2578,7 +2477,7 @@ function goBackGlobal(){
 
 /* ---------- Département des enfants V29 ---------- */
 let childrenCache=[];
-function childCanManage(){const p=currentProfile();return profileCanAct(p)&&(p.role==='admin'||(p.role==='leader'&&Number(p.post)===4));}
+function childCanManage(){const p=currentProfile();return !!p&&(p.role==='admin'||(p.role==='leader'&&Number(p.post)===4));}
 function childDateToday(){const x=$$('chAttendanceDate');if(x&&!x.value)x.value=new Date().toISOString().slice(0,10);}
 async function loadChildAssemblies(){
  const c=cloud(),{data,error}=await c.from('assemblies').select('id,name').order('name');if(error)throw error;
@@ -2786,14 +2685,7 @@ function renderHome(){
   $$('homeZoneName').textContent = db.zone || "Zone spirituelle d'Attiékoi";
   $$('tbTitle').textContent = '✝ Suivi de Zone';
   updateZoneBrand();
-  const memberView=roleCode()==='member';
-  $('tbSub').textContent = memberView ? 'Espace personnel' : (db.zone || "Zone spirituelle d'Attiékoi") + ' · ' + db.members.length + ' membres';
-  if(memberView){
-    const p=currentProfile();
-    $('homeKp').innerHTML = '<div><b>'+esc(p?.name||'Membre')+'</b><span>Bienvenue</span></div><div><b>CMCI</b><span>Espace membre</span></div>';
-    $('homeBilan').innerHTML = '<div class="empty">Bienvenue dans votre espace membre. Les statistiques globales, les effectifs et les données financières de la zone ne sont pas affichés dans cet espace.</div>';
-    return;
-  }
+  $$('tbSub').textContent = (db.zone || "Zone spirituelle d'Attiékoi") + ' · ' + db.members.length + ' membres';
 
   const cu = [...db.reports].sort((a,b) => (a.date||'').localeCompare(b.date||''));
   const L = cu.slice(-8);
@@ -2804,18 +2696,17 @@ function renderHome(){
   const lc = cu[cu.length - 1];
   const avg = cu.length ? Math.round(cu.reduce((s,r) => s + reportTotal(r), 0) / cu.length) : 0;
 
-  const financeView=roleCode()==='admin'||Number(currentProfile()?.post)===2;
-  $('homeKp').innerHTML = `
+  $$('homeKp').innerHTML = `
     <div><b>${fr(db.members.length)}</b><span>Membres</span></div>
     <div><b>${avg}</b><span>Présence moyenne</span></div>
     <div><b>${lc ? (lc.nbCene||0) : 0}</b><span>Sainte Cène (dernier)</span></div>
-    ${financeView?'<div><b>'+fr(rec-dep)+'</b><span>Solde (FCFA)</span></div>':''}
+    <div><b>${fr(rec-dep)}</b><span>Solde (FCFA)</span></div>
     <div><b>${db.acts.length}</b><span>Activités</span></div>
     <div><b>${db.prayers.length}</b><span>Prières</span></div>
   `;
 
-  $('homeBilan').innerHTML = `<table class="grid-table">
-    <thead><tr><th>Assemblée</th><th>Membres</th><th>Cultes</th>${financeView?'<th>Solde</th>':''}</tr></thead>
+  $$('homeBilan').innerHTML = `<table class="grid-table">
+    <thead><tr><th>Assemblée</th><th>Membres</th><th>Cultes</th><th>Solde</th></tr></thead>
     <tbody>
       ${db.asm.map(a => {
         const s = db.fin.filter(f => f.asm === a.id).reduce((t,f) => t + (f.type === 'Recette' ? f.mt : -f.mt), 0)
@@ -2824,9 +2715,9 @@ function renderHome(){
           <td><b>${esc(a.n)}</b></td>
           <td>${db.members.filter(x => x.asm === a.id).length}</td>
           <td>${db.reports.filter(x => x.asm === a.id).length}</td>
-          ${financeView?'<td><b>'+fr(s)+'</b></td>':''}
+          <td><b>${fr(s)}</b></td>
         </tr>`;
-      }).join('') || '<tr><td colspan="${financeView?4:3}" class="empty">Commencez par « Structure ».</td></tr>'}
+      }).join('') || '<tr><td colspan="4" class="empty">Commencez par « Structure ».</td></tr>'}
     </tbody>
   </table>`;
 }
@@ -2868,7 +2759,6 @@ function renderDisciples(){
   });
   list.querySelectorAll('[data-del-disc]').forEach(b => {
     b.onclick = () => {
-      if(!canEditModule('members'))return alert('Lecture seule : suppression des membres non autorisée.');
       confirmAction('Supprimer ce disciple ?', () => {
         db.members = db.members.filter(m => m.id !== b.dataset.delDisc);
         persist();
@@ -2910,14 +2800,12 @@ function renderActivities(){
   list.querySelectorAll('[data-print-act]').forEach(b => { b.onclick = () => printActivity(b.dataset.printAct); });
   list.querySelectorAll('[data-valid-act]').forEach(b => {
     b.onclick = () => {
-      if(!canEditModule('activities'))return alert('Validation réservée au responsable des activités ou à l’administrateur.');
       const a = db.acts.find(x => x.id === b.dataset.validAct);
       if (a) { a.st = 'validé'; persist(); renderActivities(); }
     };
   });
   list.querySelectorAll('[data-del-act]').forEach(b => {
     b.onclick = () => {
-      if(!canEditModule('activities'))return alert('Lecture seule : suppression des activités non autorisée.');
       confirmAction('Supprimer cette activité ?', () => {
         db.acts = db.acts.filter(x => x.id !== b.dataset.delAct);
         persist();
@@ -2941,7 +2829,7 @@ function activityForm(id){
     <label>Dirigeant / responsable de l'activité</label><input id="afResp" value="${esc(a.resp||'')}" placeholder="Nom du dirigeant">
     <label>Objet / description (facultatif)</label><input id="afTheme" value="${esc(a.theme||'')}" placeholder="Précision sur l'activité">
     <div class="card" style="padding:10px;margin-top:12px"><div class="flex-between"><b>Liste de présence</b><span class="text-small text-muted">${people.length} membre(s)</span></div><div id="afPresence" class="role-check-grid" style="margin-top:8px">${checks}</div></div>
-    <div class="card" style="padding:10px;margin-top:12px"><b>Frères d'autres zones / assemblées</b><div id="afVisitorRows"></div><div style="margin-top:6px"><button type="button" class="btn ghost sm" data-add-visitor="afVisitorRows">＋ Ajouter un frère d'une autre zone</button></div></div>
+    <div class="card" style="padding:10px;margin-top:12px"><b>Frères d'autres zones / assemblées</b><div id="afVisitorRows"></div><div style="margin-top:6px"><button type="button" class="btn ghost sm" data-add-visitor="afVisitorRows">＋ Ajouter un frère d'une autre zone</button></div><datalist id="visitorZones"></datalist></div>
     <div class="flex-between" style="margin-top:16px;"><span>${id ? `<button class="btn danger sm" onclick="deleteActivity('${id}')">Supprimer</button>` : ''}</span><span style="display:flex;gap:8px;"><button class="btn ghost" onclick="closeSheet()">Annuler</button><button class="btn" onclick="saveActivity('${id||''}')">Enregistrer</button></span></div>
   `);
   renderVisitorRows('afVisitorRows',a.visiteurs||[]);
@@ -3030,7 +2918,6 @@ function renderFinance(){
     list.querySelectorAll('[data-edit-fin]').forEach(b => b.onclick = () => financeForm(b.dataset.editFin));
     list.querySelectorAll('[data-del-fin]').forEach(b => {
       b.onclick = () => {
-        if(!canEditModule('finance'))return alert('Lecture seule : suppression financière non autorisée.');
         confirmAction('Supprimer cette opération ?', () => {
           db.fin = db.fin.filter(x => x.id !== b.dataset.delFin);
           persist();
@@ -3120,7 +3007,6 @@ function renderDimes(){
     `).join('');
     list.querySelectorAll('[data-del-dime]').forEach(b => {
       b.onclick = () => {
-        if(!canEditModule('finance'))return alert('Lecture seule : suppression financière non autorisée.');
         confirmAction('Supprimer cet enregistrement ?', () => {
           db.dimes = db.dimes.filter(x => x.id !== b.dataset.delDime);
           persist();
@@ -3141,8 +3027,8 @@ function renderSpecialCollections(){
   if($$('scDate')&&!$$('scDate').value)$$('scDate').value=today();
   const L=[...db.specialCollections].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   $$('specialCollectionsList').innerHTML=L.length?L.map(x=>`<div class="list-item"><div class="top"><b>${esc(x.title)}</b><span class="tag">${fr(x.amount)} FCFA</span></div><div class="meta">${fmtDate(x.date)} · ${esc(asmName(x.asm))}${(x.donors&&x.donors.length)?' · '+x.donors.length+' donateur(s)':(x.donor?' · Donateur : '+esc(x.donor):'')}${x.note?' · '+esc(x.note):''}</div>${donorsHtml(x)}<div class="actions"><button class="btn danger sm" data-del-sc="${esc(x.id)}">Supprimer</button></div></div>`).join(''):'<div class="empty">Aucune collecte spéciale enregistrée.</div>';
-  $('specialCollectionsList').querySelectorAll('[data-del-sc]').forEach(b=>b.onclick=()=>{if(!canEditModule('finance'))return alert('Lecture seule : suppression financière non autorisée.');confirmAction('Supprimer cette collecte spéciale ?',()=>{db.specialCollections=db.specialCollections.filter(x=>x.id!==b.dataset.delSc);persist();renderSpecialCollections();renderFinance();});});
-  $('specialCollectionsPrintTable').innerHTML='<tr><th>Date</th><th>Collecte</th><th>Donateur</th><th>Objet</th><th>Assemblée</th><th>Montant (FCFA)</th></tr>'+L.map(x=>`<tr><td>${fmtDate(x.date)}</td><td>${esc(x.title)}</td><td>${esc(donorsText(x))}</td><td>${esc(x.note||'')}</td><td>${esc(asmName(x.asm))}</td><td>${fr(x.amount)}</td></tr>`).join('');
+  $$('specialCollectionsList').querySelectorAll('[data-del-sc]').forEach(b=>b.onclick=()=>confirmAction('Supprimer cette collecte spéciale ?',()=>{db.specialCollections=db.specialCollections.filter(x=>x.id!==b.dataset.delSc);persist();renderSpecialCollections();renderFinance();}));
+  $$('specialCollectionsPrintTable').innerHTML='<tr><th>Date</th><th>Collecte</th><th>Donateur</th><th>Objet</th><th>Assemblée</th><th>Montant (FCFA)</th></tr>'+L.map(x=>`<tr><td>${fmtDate(x.date)}</td><td>${esc(x.title)}</td><td>${esc(donorsText(x))}</td><td>${esc(x.note||'')}</td><td>${esc(asmName(x.asm))}</td><td>${fr(x.amount)}</td></tr>`).join('');
 }
 function donorsText(x){ return (x.donors&&x.donors.length)?x.donors.map(d=>memberName(d.memberId)+' ('+fr(d.amount)+')').join(' ; '):(x.donor||''); }
 function donorsHtml(x){ return (x.donors&&x.donors.length)?'<details class="abs-item"><summary><b>Voir les donateurs ('+x.donors.length+')</b></summary>'+x.donors.map(d=>'<div class="dn-line"><span>'+esc(memberName(d.memberId))+'</span><b>'+fr(d.amount)+' FCFA</b></div>').join('')+(x.other?'<div class="dn-line"><span>Autres (sans nom)</span><b>'+fr(x.other)+' FCFA</b></div>':'')+'</details>':''; }
@@ -3252,13 +3138,13 @@ function renderMembersList(){
 
     list.querySelectorAll('[data-hist]').forEach(b => b.onclick = () => openMemberHistory(b.dataset.hist));
     list.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => startEditMember(b.dataset.edit));
-    list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {if(!canEditModule('members'))return alert('Lecture seule : suppression des membres non autorisée.');confirmAction('Supprimer ce membre ?', () => {
+    list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirmAction('Supprimer ce membre ?', () => {
       db.members = db.members.filter(m => m.id !== b.dataset.del);
       persist();
       renderMembersList();
-    });});
+    }));
 
-    $('membersPrintTable').innerHTML = '<tr><th>N°</th><th>Nom</th><th>Catégorie</th><th>Sexe</th><th>Fonction(s)</th><th>Téléphone</th><th>Conversion</th><th>Assemblée</th></tr>' +
+    $$('membersPrintTable').innerHTML = '<tr><th>N°</th><th>Nom</th><th>Catégorie</th><th>Sexe</th><th>Fonction(s)</th><th>Téléphone</th><th>Conversion</th><th>Assemblée</th></tr>' +
       sorted.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(memberName(m.id))}</td><td>${esc(getMemberCategory(m))}</td><td>${esc(getMemberSex(m))}</td><td>${esc((m.roles || []).join(', ') || m.role || '')}</td><td>${esc(m.tel || '')}</td><td>${fmtDate(m.conv)}</td><td>${esc(asmName(m.asm))}</td></tr>`).join('');
   }
   renderRetrogrades();
@@ -3407,11 +3293,10 @@ function renderSouls(){
     return `<div class="list-item" data-soul-card="${esc(x.id)}"><div class="top"><b>${esc(x.name)}</b><span class="tag">${esc(x.stage||'—')}</span></div><div class="meta">${esc(asmName(x.asm))} · Contact : ${fmtDate(x.date)} · Étape : ${fmtDate(x.stageDate)}${x.invitedBy?' · Invité par '+esc(x.invitedBy):''}</div><div class="meta">Étapes reçues : ${esc(ministryText)}</div><div class="meta">Présences dominicales enregistrées (${sundays.length}) : ${sundays.map(fmtDate).join(', ')||'aucune'}</div>${x.notes?`<p>${esc(x.notes)}</p>`:''}<div class="row" style="align-items:end;gap:8px"><div><label>Ajouter une présence du dimanche</label><input type="date" data-soul-att-date value="${today()}"></div><div><button class="btn ghost sm" data-soul-attendance="${esc(x.id)}">＋ Enregistrer présence</button></div></div><div class="actions"><button class="btn ghost sm" data-soul-edit="${esc(x.id)}">Modifier</button><button class="btn danger sm" data-soul-del="${esc(x.id)}">Supprimer</button></div></div>`;
   }).join(''):'<div class="empty">Aucune fiche pour ces filtres et cette période.</div>';
   $$('soulsList').querySelectorAll('[data-soul-edit]').forEach(b=>b.onclick=()=>editSoul(b.dataset.soulEdit));
-  $('soulsList').querySelectorAll('[data-soul-del]').forEach(b=>b.onclick=()=>{if(!canEditModule('souls'))return alert('Lecture seule : suppression des fiches d’âmes non autorisée.');confirmAction('Supprimer cette fiche de suivi ?',()=>{db.souls=db.souls.filter(x=>x.id!==b.dataset.soulDel);persist();renderSouls();});});
+  $$('soulsList').querySelectorAll('[data-soul-del]').forEach(b=>b.onclick=()=>confirmAction('Supprimer cette fiche de suivi ?',()=>{db.souls=db.souls.filter(x=>x.id!==b.dataset.soulDel);persist();renderSouls();}));
   $$('soulsList').querySelectorAll('[data-soul-attendance]').forEach(b=>b.onclick=()=>recordSoulSundayAttendance(b.dataset.soulAttendance,b.closest('[data-soul-card]')?.querySelector('[data-soul-att-date]')?.value));
 }
 function recordSoulSundayAttendance(id,date){
-  if(!canEditModule('souls'))return alert('Lecture seule : enregistrement des présences non autorisé.');
   const soul=db.souls.find(x=>x.id===id);if(!soul)return;
   if(!date)return alert('Choisissez la date du culte.');
   const d=new Date(date+'T12:00:00Z');if(d.getUTCDay()!==0)return alert('La date choisie n’est pas un dimanche.');
@@ -3466,22 +3351,16 @@ function saveZoneSettings(){
 
 /* ---------- Analyses et historiques imprimables ---------- */
 function renderAnalysis(){
-  const tabs=$('analysisTabs');
+  const tabs=$$('analysisTabs');
   if(!tabs)return;
-  const p=currentProfile(),r=roleCode();
-  const allowed=r==='admin'?['overview','members','activities','finance','souls','structure','prayer']:Number(p?.post)===1?['activities','structure','prayer']:Number(p?.post)===2?['finance']:Number(p?.post)===3?['members','activities','souls','prayer']:[];
   tabs.querySelectorAll('[data-atab]').forEach(b=>{
-    b.hidden=!allowed.includes(b.dataset.atab);
     b.onclick=()=>{
-      if(!allowed.includes(b.dataset.atab))return;
       tabs.querySelectorAll('[data-atab]').forEach(x=>x.classList.toggle('on',x===b));
       renderAnalysisTab(b.dataset.atab);
     };
   });
-  if($('btnPrintAnalysis'))$('btnPrintAnalysis').onclick=printAnalysis;
-  const first=allowed[0];
-  tabs.querySelectorAll('[data-atab]').forEach(b=>b.classList.toggle('on',b.dataset.atab===first));
-  if(first)renderAnalysisTab(first);else $('analysisContent').innerHTML='<div class="empty">Aucune analyse disponible pour ce poste.</div>';
+  if($$('btnPrintAnalysis'))$$('btnPrintAnalysis').onclick=printAnalysis;
+  renderAnalysisTab('overview');
 }
 function renderAnalysisTab(key){
   const root=$$('analysisContent');if(!root)return;
@@ -3644,9 +3523,9 @@ function renderTransfer(){
 }
 
 function renderImportHistory(){
-  $('importHistory').innerHTML = db.imp.length
-    ? `<table class="grid-table"><thead><tr><th>Date</th><th>Source</th><th>Ajoutés</th><th>Conflits</th><th>Doublons écartés</th></tr></thead>
-       <tbody>${db.imp.map(i => `<tr><td>${esc(i.d)}</td><td>${esc(i.z)}</td><td>${i.n}</td><td>${i.k}</td><td>${i.doublons||0}</td></tr>`).join('')}</tbody></table>`
+  $$('importHistory').innerHTML = db.imp.length
+    ? `<table class="grid-table"><thead><tr><th>Date</th><th>Source</th><th>Ajoutés</th><th>Conflits</th></tr></thead>
+       <tbody>${db.imp.map(i => `<tr><td>${esc(i.d)}</td><td>${esc(i.z)}</td><td>${i.n}</td><td>${i.k}</td></tr>`).join('')}</tbody></table>`
     : '<div class="empty">Aucun import.</div>';
 }
 
@@ -3657,139 +3536,14 @@ function dl(name, obj){
   a.click();
 }
 
-/* ---------- Détection prudente des doublons à l'import ---------- */
-function importNormText(v){
-  return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr')
-    .replace(/[’']/g,' ').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
-}
-function importNameKey(m){
-  const tokens=importNormText([m.nom||m.name||'',m.pre||m.prenoms||m.prenom||''].join(' ')).split(' ').filter(Boolean).sort();
-  return tokens.join(' ');
-}
-function importPhoneKey(v){
-  let p=String(v||'').replace(/\D/g,'');
-  if(p.startsWith('225') && p.length===13) p=p.slice(3);
-  return p.length>=8 ? p : '';
-}
-function importMemberDuplicate(a,b){
-  const codeA=importNormText(a.code), codeB=importNormText(b.code);
-  const phoneA=importPhoneKey(a.tel||a.telephone), phoneB=importPhoneKey(b.tel||b.telephone);
-  const nameA=importNameKey(a), nameB=importNameKey(b);
-  const dobA=String(a.birthDate||a.dateNaissance||''), dobB=String(b.birthDate||b.dateNaissance||'');
-  if(codeA && codeB && codeA===codeB) return {kind:'probable',reason:'même code membre'};
-  if(phoneA && phoneB && phoneA===phoneB) return {kind:'probable',reason:'même téléphone'};
-  if(nameA && nameB && nameA===nameB){
-    if(dobA && dobB && dobA===dobB) return {kind:'probable',reason:'même nom et date de naissance'};
-    return {kind:'probable',reason:'nom et prénoms identiques ou réordonnés'};
-  }
-  return null;
-}
-function importNameOf(c,x){
-  if(c==='members') return [x.nom||x.name||'',x.pre||x.prenoms||x.prenom||''].filter(Boolean).join(' ');
-  if(c==='gifts') return [x.memberId||'Membre',x.date||'',x.asm||''].filter(Boolean).join(' — ');
-  if(c==='giftTotals') return [x.asm||'Assemblée',x.date||''].filter(Boolean).join(' — ');
-  return x.n||x.name||x.nom||'';
-}
-function importParentPath(c,x,source){
-  const find=(category,id)=>((source&&source[category])||[]).find(v=>String(v.id)===String(id))||((db[category]||[]).find(v=>String(v.id)===String(id)));
-  if(c==='loc'){
-    const p=find('subzones',x.subzone);return importNormText(p&&importNameOf('subzones',p));
-  }
-  if(c==='asm'){
-    const p=find('loc',x.loc);if(!p)return '';
-    const z=find('subzones',p.subzone);
-    return importNormText(importNameOf('loc',p))+'|'+importNormText(z&&importNameOf('subzones',z));
-  }
-  return '';
-}
-function importSameAssembly(aId,bId,source){
-  if(String(aId||'')===String(bId||'')) return true;
-  const find=(id)=>((source&&source.asm)||[]).find(v=>String(v.id)===String(id))||(db.asm||[]).find(v=>String(v.id)===String(id));
-  const a=find(aId),b=find(bId);if(!a||!b||importNormText(importNameOf('asm',a))!==importNormText(importNameOf('asm',b)))return false;
-  return importParentPath('asm',a,source)===importParentPath('asm',b,null);
-}
-function importSameMember(aId,bId,source){
-  if(String(aId||'')===String(bId||'')) return true;
-  const find=(id)=>((source&&source.members)||[]).find(v=>String(v.id)===String(id))||(db.members||[]).find(v=>String(v.id)===String(id));
-  const a=find(aId),b=find(bId);return !!(a&&b&&importMemberDuplicate(a,b));
-}
-function importFindDuplicate(c,x,existing,staged,source){
-  if(c==='members'){
-    for(const y of [...existing,...staged]){
-      if(x.id && y.id===x.id) continue;
-      const hit=importMemberDuplicate(x,y);
-      if(hit) return {record:y,reason:hit.reason};
-    }
-  }else if(c==='gifts'){
-    if(x.asm&&x.date&&x.memberId) for(const y of [...existing,...staged]) if(String(x.date)===String(y.date)&&importSameAssembly(x.asm,y.asm,source)&&importSameMember(x.memberId,y.memberId,source)) return {record:y,reason:'même membre, même assemblée et même date'};
-  }else if(c==='giftTotals'){
-    for(const y of [...existing,...staged]) if(String(x.date||'')===String(y.date||'')&&importSameAssembly(x.asm,y.asm,source)) return {record:y,reason:'même assemblée et même date'};
-  }else if(['subzones','loc','asm','offerRubrics'].includes(c)){
-    const key=importNormText(importNameOf(c,x));
-    if(key) for(const y of [...existing,...staged]){
-      if(x.id && y.id===x.id) continue;
-      if(importNormText(importNameOf(c,y))!==key) continue;
-      // Les secteurs et assemblées ne sont comparés qu'à l'intérieur de leur parent.
-      if(c==='loc' && String(x.subzone||'')!==String(y.subzone||'') && importParentPath(c,x,source)!==importParentPath(c,y,null)) continue;
-      if(c==='asm' && String(x.loc||'')!==String(y.loc||'') && importParentPath(c,x,source)!==importParentPath(c,y,null)) continue;
-      return {record:y,reason:c==='loc'?'même nom dans le même sous-centre':c==='asm'?'même nom dans le même secteur':'même nom de structure'};
-    }
-  }
-  return null;
-}
-function analyzeImportCategory(c,items){
-  let n=0,s=0,k=0,d=0;
-  const staged=[],details=[];
-  (Array.isArray(items)?items:[]).forEach(x=>{
-    if(!x || typeof x!=='object') { k++; return; }
-    const ex=(db[c]||[]).find(y=>x.id && y.id===x.id);
-    if(ex){
-      if(JSON.stringify(ex)===JSON.stringify(x)) s++;
-      else k++;
-      return;
-    }
-    const duplicate=importFindDuplicate(c,x,db[c]||[],staged,state.importData);
-    if(duplicate){
-      d++;details.push(importNameOf(c,x)+' — '+duplicate.reason);
-      state.importDuplicateCases.push({category:c,incoming:x,existing:duplicate.record,reason:duplicate.reason});
-      return;
-    }
-    n++;staged.push(x);
-  });
-  return [c,n,s,k,d,details];
-}
-
-function setImportDuplicateDecision(i,value){
-  state.importDuplicateDecisions[i]=value;
-  renderImportPreview();
-}
-function setImportMergeField(i,field,value){
-  state.importMergeFields[i]=state.importMergeFields[i]||{};
-  state.importMergeFields[i][field]=value;
-}
 function renderImportPreview(){
-  const N = { subzones:'Sous-centres', loc:'Secteurs', asm:'Assemblées', members:'Membres', souls:'Suivi des âmes', acts:'Activités', fin:'Finances', dimes:'Dîmes', offerRubrics:'Rubriques communes d’offrandes', specialCollections:'Collectes spéciales', reports:'Comptes rendus', prayers:'Anciennes réunions de prière', prayerHours:'Temps de prière individuelle', baptemes:'Baptêmes et brisements de liens', gifts:'Dons à Dieu', giftTotals:'Totaux des dons à Dieu' };
+  const N = { subzones:'Sous-centres', loc:'Secteurs', asm:'Assemblées', members:'Membres', souls:'Suivi des âmes', acts:'Activités', fin:'Finances', dimes:'Dîmes', offerRubrics:'Rubriques communes d’offrandes', reports:'Comptes rendus', prayers:'Anciennes réunions de prière', prayerHours:'Temps de prière individuelle', baptemes:'Baptêmes et brisements de liens' };
   const el = $$('importPreview');
   if (!state.importPreview) { el.innerHTML = ''; return; }
-  const duplicateDetails=state.importPreview.flatMap(x=>(x[5]||[]).map(v=>'<li>'+esc(v)+'</li>'));
-  const duplicateCount=state.importPreview.reduce((a,x)=>a+(x[5]||[]).length,0);
-  const mergeFields=['nom','pre','tel','birthDate','code','asm'];
-  const labels={nom:'Nom',pre:'Prénoms',tel:'Téléphone',birthDate:'Date de naissance',code:'Code membre',asm:'Assemblée'};
-  const cases=state.importDuplicateCases.map((c,i)=>{
-    const decision=state.importDuplicateDecisions[i]||'pending';
-    const fieldRows=c.category==='members' ? mergeFields.map(field=>{
-      const current=c.existing[field]||'',incoming=c.incoming[field]||'';
-      if(!current&&!incoming)return '';
-      const selected=(state.importMergeFields[i]||{})[field]||'existing';
-      return '<label style="display:block;margin:6px 0;"><small>'+labels[field]+'</small><select onchange="setImportMergeField('+i+',\''+field+'\',this.value)" style="width:100%;"><option value="existing" '+(selected==='existing'?'selected':'')+'>Conserver : '+esc(current||'—')+'</option><option value="incoming" '+(selected==='incoming'?'selected':'')+'>Importer : '+esc(incoming||'—')+'</option></select></label>';
-    }).join('') : '<small>Enregistrement existant : '+esc(importNameOf(c.category,c.existing))+' — enregistrement importé : '+esc(importNameOf(c.category,c.incoming))+'</small>';
-    return '<div style="border:1px solid var(--line,#ccc);border-radius:10px;padding:12px;margin:10px 0;"><b>'+esc(importNameOf(c.category,c.incoming)||'Enregistrement')+'</b><div><small>'+esc(c.reason)+' · '+esc(N[c.category]||c.category)+'</small></div>'+fieldRows+'<label style="display:block;margin-top:8px;">Décision : <select onchange="setImportDuplicateDecision('+i+',this.value)" style="width:100%;"><option value="pending" '+(decision==='pending'?'selected':'')+'>À examiner — ne pas importer</option><option value="merge" '+(decision==='merge'?'selected':'')+'>Rapprocher les enregistrements</option><option value="separate" '+(decision==='separate'?'selected':'')+'>Enregistrements différents : conserver les deux</option></select></label></div>';
-  }).join('');
   el.innerHTML = `<table class="grid-table">
-    <thead><tr><th>Données</th><th>Nouveaux</th><th>Identiques</th><th>Conflits</th><th>À vérifier</th></tr></thead>
-    <tbody>${state.importPreview.map(([c,n,s,k,d]) => `<tr><td>${N[c]||c}</td><td>${n}</td><td>${s}</td><td>${k}</td><td>${d||0}</td></tr>`).join('')}</tbody>
+    <thead><tr><th>Données</th><th>Nouveaux</th><th>Identiques</th><th>Conflits</th></tr></thead>
+    <tbody>${state.importPreview.map(([c,n,s,k]) => `<tr><td>${N[c]||c}</td><td>${n}</td><td>${s}</td><td>${k}</td></tr>`).join('')}</tbody>
   </table>
-  ${duplicateCount ? '<div style="margin-top:12px;"><b>Rapprochement manuel des doublons</b><p>Compare les fiches et choisis une décision pour chaque cas. Aucun rapprochement ne sera fait sans ton choix.</p>'+cases+'</div>' : ''}
   <label class="check-row" style="margin-top:12px;">
     <input type="checkbox" id="owConf">
     <span>Remplacer les conflits si version importée plus récente</span>
@@ -4122,8 +3876,7 @@ function bindMainEvents(){
       { app: 'suivi-zone', schema: 4, zone: db.zone, date: today(), subzones: db.subzones, loc: db.loc, offerRubrics: db.offerRubrics || [],
         souls: db.souls.filter(x => s === '*' || x.asm === s || x.destAsm === s), asm: db.asm.filter(a => s === '*' || a.id === s),
         members: db.members.filter(f), acts: db.acts.filter(f), fin: db.fin.filter(f),
-        dimes: db.dimes.filter(f), specialCollections: (db.specialCollections||[]).filter(f), reports: db.reports.filter(f), prayers: db.prayers.filter(f), prayerHours: (db.prayerHours||[]).filter(f), baptemes: (db.baptemes||[]).filter(f),
-        gifts: (db.gifts||[]).filter(f), giftTotals: (db.giftTotals||[]).filter(f) });
+        dimes: db.dimes.filter(f), specialCollections: (db.specialCollections||[]).filter(f), reports: db.reports.filter(f), prayers: db.prayers.filter(f), prayerHours: (db.prayerHours||[]).filter(f), baptemes: (db.baptemes||[]).filter(f) });
     toast('✓ Fichier de transfert exporté');
   };
   function selectedTransferMembers(){const a=$$('xAsm').value;return db.members.filter(m=>a==='*'||m.asm===a);}
@@ -4139,25 +3892,19 @@ function bindMainEvents(){
     const r = new FileReader();
     r.onload = () => {
       try {
-        const raw = JSON.parse(r.result);
-        let j=raw;
-        // Accepter aussi la sauvegarde complète produite par l’ancienne V17, sans remplacer la base actuelle.
-        if(raw && Array.isArray(raw.jeunes) && raw.app!=='suivi-zone' && raw.app!=='suivi-zone-bak'){
-          j={app:'suivi-zone',schema:4,jeune:raw};
-          ['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'].forEach(k=>j[k]=[]);
-        }
-        if(raw && raw.app==='suivi-zone-bak' && raw.db && typeof raw.db==='object' && !Array.isArray(raw.db)){
-          const old=raw.db;
-          const cats=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'];
-          if(!cats.some(k=>Array.isArray(old[k]))) throw 0;
-          j={app:'suivi-zone',schema:4,zone:old.zone||'',jeune:raw.jeune||null};
-          cats.forEach(k=>j[k]=Array.isArray(old[k])?old[k]:[]);
-        }
+        const j = JSON.parse(r.result);
         if (j.app !== 'suivi-zone' || ![1,2,3,4].includes(j.schema)) throw 0;
         state.importData = j;
-        state.importDuplicateCases=[];state.importDuplicateDecisions={};state.importMergeFields={};
-        const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'];
-        state.importPreview = categories.map(c => analyzeImportCategory(c,j[c]));
+        state.importPreview = ['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','baptemes'].map(c => {
+          let n = 0, s = 0, k = 0;
+          (j[c] || []).forEach(x => {
+            const ex = db[c].find(y => y.id === x.id);
+            if (!ex) n++;
+            else if (JSON.stringify(ex) === JSON.stringify(x)) s++;
+            else k++;
+          });
+          return [c,n,s,k];
+        });
         renderImportPreview();
       } catch(err) { alert('Fichier non reconnu.'); }
     };
@@ -4238,169 +3985,33 @@ function saveAsm(id){
   if(id){const x=db.asm.find(a=>a.id===id);if(!x)return alert('Assemblée introuvable.');Object.assign(x,data);}else db.asm.push(Object.assign({id:uid()},data));
   persist();closeSheet();renderStructure();
 }
-function mergeImportedJeune(incoming,memberMap){
-  if(!incoming || !Array.isArray(incoming.jeunes)) return 0;
-  const key='jeune_ahoue_v1';let current={assemblee:"Zone spirituelle d'Attiékoi",jeunes:[],cur:''};
-  try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&typeof saved==='object')current=Object.assign(current,saved);}catch(e){}
-  if(!Array.isArray(current.jeunes))current.jeunes=[];
-  let added=0;
-  incoming.jeunes.forEach(source=>{
-    if(!source||typeof source!=='object')return;
-    const f=JSON.parse(JSON.stringify(source));
-    const items={};Object.entries(f.items||{}).forEach(([id,value])=>{items[memberMap.get(String(id))||id]=value;});f.items=items;
-    let target=current.jeunes.find(x=>x.id&&f.id&&String(x.id)===String(f.id));
-    if(!target)target=current.jeunes.find(x=>String(x.titre||'')===String(f.titre||'')&&String(x.debut||'')===String(f.debut||'')&&String(x.type||'')===String(f.type||''));
-    if(!target){current.jeunes.push(f);added++;}
-    else{target.items=target.items||{};Object.entries(f.items).forEach(([id,value])=>{if(!Object.prototype.hasOwnProperty.call(target.items,id))target.items[id]=value;});}
-  });
-  if(!current.cur&&current.jeunes.length)current.cur=current.jeunes[0].id||'';
-  try{localStorage.setItem(key,JSON.stringify(current));}catch(e){alert('Les données du jeûne n’ont pas pu être ajoutées : stockage du navigateur indisponible.');}
-  return added;
-}
-function validateImportPayload(j){
-  const errors=[];
-  const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'];
-  const labels={subzones:'sous-centre',loc:'secteur',asm:'assemblée',members:'membre',souls:'suivi des âmes',acts:'activité',fin:'opération financière',dimes:'dîme',offerRubrics:'rubrique d’offrande',specialCollections:'collecte spéciale',reports:'compte rendu',prayers:'réunion de prière',prayerHours:'temps de prière',baptemes:'baptême',gifts:'don à Dieu',giftTotals:'total des dons à Dieu'};
-  const ids={};
-  categories.forEach(c=>{
-    ids[c]=new Set((db[c]||[]).map(x=>String(x.id||'')).filter(Boolean));
-    (Array.isArray(j[c])?j[c]:[]).forEach(x=>{if(x&&x.id)ids[c].add(String(x.id));});
-  });
-  // Un même identifiant ne doit jamais désigner deux lignes du fichier importé.
-  categories.forEach(c=>{
-    const seen=new Set();
-    (Array.isArray(j[c])?j[c]:[]).forEach((x,i)=>{
-      if(!x||typeof x!=='object') return;
-      if(x.id && seen.has(String(x.id))) errors.push('Identifiant répété dans '+labels[c]+' (ligne '+(i+1)+').');
-      if(x.id) seen.add(String(x.id));
-    });
-  });
-  const relations=[
-    ['loc','subzone','subzones','secteur sans sous-centre correspondant'],
-    ['asm','loc','loc','assemblée sans secteur correspondant'],
-    ['members','asm','asm','membre rattaché à une assemblée inconnue'],
-    ['gifts','asm','asm','don à Dieu rattaché à une assemblée inconnue'],
-    ['gifts','memberId','members','don à Dieu rattaché à un membre inconnu'],
-    ['giftTotals','asm','asm','total des dons rattaché à une assemblée inconnue'],
-    ['souls','asm','asm','suivi d’âme rattaché à une assemblée inconnue'],
-    ['souls','destAsm','asm','assemblée de destination inconnue'],
-    ['acts','asm','asm','activité rattachée à une assemblée inconnue'],
-    ['fin','asm','asm','opération financière rattachée à une assemblée inconnue'],
-    ['dimes','asm','asm','dîme rattachée à une assemblée inconnue'],
-    ['specialCollections','asm','asm','collecte spéciale rattachée à une assemblée inconnue']
-  ];
-  relations.forEach(([category,field,target,message])=>{
-    (Array.isArray(j[category])?j[category]:[]).forEach((x,i)=>{
-      const value=x&&x[field];
-      if(value && !ids[target].has(String(value))) errors.push(message+' (enregistrement '+(i+1)+').');
-    });
-  });
-  // Contrôle aussi les références présentes dans les objets imbriqués : présences, absences, dons et offrandes.
-  const checkNested=(value,path)=>{
-    if(Array.isArray(value)){value.forEach((v,i)=>checkNested(v,path+'['+(i+1)+']'));return;}
-    if(!value||typeof value!=='object')return;
-    Object.entries(value).forEach(([key,raw])=>{
-      if((key==='memberId'||key==='member_id')&&raw&&!ids.members.has(String(raw))) errors.push('Référence à un membre inconnu dans '+path+'.');
-      else if((key==='memberIds'||key==='presentIds')&&Array.isArray(raw)) raw.forEach(id=>{if(id&&!ids.members.has(String(id)))errors.push('Présence ou participation rattachée à un membre inconnu dans '+path+'.');});
-      else if(key==='rubricId'&&raw&&!ids.offerRubrics.has(String(raw))) errors.push('Offrande rattachée à une rubrique inconnue dans '+path+'.');
-      else checkNested(raw,path+'.'+key);
-    });
-  };
-  categories.forEach(c=>(Array.isArray(j[c])?j[c]:[]).forEach((x,i)=>checkNested(x,c+' #'+(i+1))));
-  return [...new Set(errors)];
-}
 function applyImport(){
-  const ow = $('owConf') && $('owConf').checked;
+  const ow = $$('owConf') && $$('owConf').checked;
   const j = state.importData;
-  if(!j || typeof j!=='object') return alert('Aucune importation à valider.');
-  const unresolved=state.importDuplicateCases.filter((c,i)=>(state.importDuplicateDecisions[i]||'pending')==='pending').length;
-  if(unresolved) return alert('Importation bloquée : '+unresolved+' doublon(s) doivent être examinés. Choisissez « rapprocher » ou « conserver les deux » pour chaque cas.');
-  const integrityErrors=validateImportPayload(j);
-  if(integrityErrors.length) return alert('Importation bloquée : incohérences de rattachement détectées.\\n\\n'+integrityErrors.slice(0,12).map(x=>'• '+x).join('\\n')+(integrityErrors.length>12?'\\n… et '+(integrityErrors.length-12)+' autre(s).':''));
-  // Construire les correspondances d'identifiants avant d'importer les données liées.
-  const idMaps={subzones:new Map(),loc:new Map(),asm:new Map(),members:new Map(),offerRubrics:new Map()};
-  state.importDuplicateCases.forEach((c,i)=>{
-    if(state.importDuplicateDecisions[i]==='merge' && c.incoming.id && c.existing.id)
-      idMaps[c.category]?.set(String(c.incoming.id),String(c.existing.id));
-  });
-  const remapReferences=value=>{
-    if(Array.isArray(value)) return value.map(remapReferences);
-    if(!value || typeof value!=='object') return value;
-    const copy={};
-    Object.entries(value).forEach(([key,raw])=>{
-      let target=null;
-      if(key==='subzone') target='subzones';
-      else if(key==='loc') target='loc';
-      else if(key==='asm'||key==='destAsm') target='asm';
-      else if(key==='memberId'||key==='member_id') target='members';
-      else if(key==='rubricId') target='offerRubrics';
-      if(target && raw!==null && raw!==undefined){
-        const mapped=idMaps[target].get(String(raw));
-        copy[key]=mapped||raw;
-      }else if(key==='memberIds'||key==='presentIds'){
-        copy[key]=Array.isArray(raw)?raw.map(id=>idMaps.members.get(String(id))||id):raw;
-      }else copy[key]=remapReferences(raw);
-    });
-    return copy;
-  };
-  const remap=(category,row)=>remapReferences(row);
-  db.prayerHours=db.prayerHours||[];db.baptemes=db.baptemes||[];db.gifts=db.gifts||[];db.giftTotals=db.giftTotals||[];
-  let N=0,K=0,D=0,S=0;
-  const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'];
-  categories.forEach(c=>{
-    const staged=[];
-    (Array.isArray(j[c])?j[c]:[]).forEach(x=>{
-      if(!x || typeof x!=='object'){K++;return;}
-      const incoming=x;
-      x=remap(c,x);
-      const i=(db[c]||[]).findIndex(y=>x.id && y.id===x.id);
-      if(i>=0){
-        if(JSON.stringify(db[c][i])===JSON.stringify(x)){S++;return;}
+  db.prayerHours=db.prayerHours||[];db.baptemes=db.baptemes||[];
+  let N = 0, K = 0;
+  ['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes'].forEach(c => {
+    (j[c] || []).forEach(x => {
+      const i = db[c].findIndex(y => y.id === x.id);
+      if (i < 0) { db[c].push(x); N++; }
+      else if (JSON.stringify(db[c][i]) !== JSON.stringify(x)) {
         K++;
-        if(ow && Number(x.u||0)>Number(db[c][i].u||0)) db[c][i]=x;
-        return;
+        if (ow && (x.u || 0) > (db[c][i].u || 0)) db[c][i] = x;
       }
-      const duplicateCase=state.importDuplicateCases.find((z,idx)=>z.category===c&&z.incoming===incoming);
-      if(duplicateCase){
-        const idx=state.importDuplicateCases.indexOf(duplicateCase);
-        const decision=state.importDuplicateDecisions[idx]||'pending';
-        if(decision==='merge'){
-          if(c==='members'){
-            const fields=['nom','pre','tel','birthDate','code','asm'];
-            fields.forEach(field=>{
-              const choice=(state.importMergeFields[idx]||{})[field]||'existing';
-              if(choice==='incoming' && x[field]!==undefined && x[field]!== '') duplicateCase.existing[field]=field==='asm'?(idMaps.asm.get(String(x[field]))||x[field]):x[field];
-            });
-            duplicateCase.existing.hist=duplicateCase.existing.hist||[];
-            if(x.hist&&Array.isArray(x.hist)){
-              const known=new Set(duplicateCase.existing.hist.map(h=>JSON.stringify(h)));
-              x.hist.forEach(h=>{const key=JSON.stringify(h);if(!known.has(key)){duplicateCase.existing.hist.push(h);known.add(key);}});
-            }
-          }else if(c==='gifts'||c==='giftTotals'){
-            if(Number(x.u||0)>Number(duplicateCase.existing.u||0)) Object.assign(duplicateCase.existing,x,{id:duplicateCase.existing.id});
-          }
-          D++;S++;return;
-        }
-        if(decision==='separate'){
-          const copy={...x,id:uid()};db[c].push(copy);staged.push(copy);N++;return;
-        }
-        D++;return;
-      }
-      const duplicate=importFindDuplicate(c,x,db[c]||[],staged,state.importData);
-      if(duplicate){D++;return;}
-      db[c].push(x);staged.push(x);N++;
     });
   });
-  if(db.zone==="Zone spirituelle d'Attiékoi" && j.zone) db.zone=j.zone;
-  const fastingAdded=mergeImportedJeune(j.jeune,idMaps.members);
-  db.imp.unshift({d:new Date().toLocaleString('fr-FR'),z:(j.asm||[]).map(a=>a.n).join(', ')||'—',n:N,k:K,doublons:D});
-  state.importData=null;state.importPreview=null;state.importDuplicateCases=[];state.importDuplicateDecisions={};state.importMergeFields={};
-  persist();renderImportHistory();renderImportPreview();
-  toast('✓ '+N+' élément(s) importé(s), '+K+' conflit(s), '+D+' doublon(s) rapproché(s) · '+fastingAdded+' campagne(s) de jeûne ajoutée(s)');
+  if (db.zone === "Zone spirituelle d'Attiékoi" && j.zone) db.zone = j.zone;
+  db.imp.unshift({ d: new Date().toLocaleString('fr-FR'), z: (j.asm || []).map(a => a.n).join(', ') || '—', n: N, k: K });
+  state.importData = null;
+  state.importPreview = null;
+  persist();
+  renderImportHistory();
+  renderImportPreview();
+  toast('✓ ' + N + ' élément(s) importé(s), ' + K + ' conflit(s)');
 }
 function cancelImport(){
   state.importData = null;
-  state.importPreview = null;state.importDuplicateCases=[];state.importDuplicateDecisions={};state.importMergeFields={};
+  state.importPreview = null;
   renderImportPreview();
 }
 
@@ -4431,31 +4042,23 @@ function importMembers(input){
       if(t[0]==='['||t[0]==='{'){ arr=JSON.parse(t); if(!Array.isArray(arr)) arr=arr.members||arr.db?.members||arr.data?.members||[]; }
       else arr=parseMembersCSV(t);
       if(!Array.isArray(arr)) throw new Error('Liste invalide');
-      let n=0,d=0,unresolved=0; const missingAssemblies=new Set(),stagedMembers=[];
+      let n=0; const createdAsm=[];
       arr.forEach(src=>{
         if(!src||!(src.nom||src.name||src.Nom)) return;
         const m={...src,nom:src.nom||src.name||src.Nom,pre:src.pre||src.prenoms||src.prenom||'',code:src.code||'',tel:src.tel||src.telephone||'',asm:src.asm||src.assemblee||'',fd:src.fd||src.faiseur||'',fdTel:src.fdTel||src.fd_tel||''};
-        if(db.members.some(x=>(m.id&&x.id===m.id)||(m.code&&importNormText(m.code)===importNormText(x.code)))) {d++;return;}
-        if(importFindDuplicate('members',m,db.members,stagedMembers)){d++;return;}
-        if(m.asm&&!db.asm.some(a=>a.id===m.asm)){const aid=asmIdFor(m.asm);if(!aid){unresolved++;missingAssemblies.add(String(m.asm).trim());return;}m.asm=aid;}
-        const birthDate=m.birthDate||m.dateNaissance||m.date_naissance||m.dateNaissanceMembre||''; const sex=getMemberSex(m); const normalized=Object.assign({id:'m_'+uid(),code:'',nom:'',pre:'',cat:'Adultes',tel:'',conv:'',integration:'',asm:(db.asm[0]||{}).id||'',fd:'',fdTel:'',hist:[]},m,{birthDate,cat:categoryFromBirthDate(birthDate)||m.cat||'Adultes',sex,asm:m.asm||(db.asm[0]||{}).id||''}); db.members.push(normalized);stagedMembers.push(normalized);
+        if(db.members.some(x=>(m.id&&x.id===m.id)||(m.code&&x.code===m.code))) return;
+        if(m.asm&&!db.asm.some(a=>a.id===m.asm)){ let aid=asmIdFor(m.asm); if(!aid){ const lbl=String(m.asm).trim(); const na={id:uid(),n:lbl,loc:''}; db.asm.push(na); aid=na.id; createdAsm.push(lbl);} m.asm=aid; }
+        const birthDate=m.birthDate||m.dateNaissance||m.date_naissance||m.dateNaissanceMembre||''; const sex=getMemberSex(m); const normalized=Object.assign({id:'m_'+uid(),code:'',nom:'',pre:'',cat:'Adultes',tel:'',conv:'',integration:'',asm:(db.asm[0]||{}).id||'',fd:'',fdTel:'',hist:[]},m,{birthDate,cat:categoryFromBirthDate(birthDate)||m.cat||'Adultes',sex,asm:m.asm||(db.asm[0]||{}).id||''}); db.members.push(normalized);
         n++;
       });
-      persist(); toast('✓ '+n+' membre(s) ajouté(s), '+d+' doublon(s) écarté(s), '+unresolved+' assemblée(s) non reconnue(s)',6000);
-      if(missingAssemblies.size)alert('Certains membres n’ont pas été importés car leur assemblée est inconnue. Importez d’abord la structure ou corrigez les noms :\n\n'+[...missingAssemblies].slice(0,15).join('\n'));
-      go('members-list');
+      persist(); toast('✓ '+n+' membre(s) ajouté(s), '+(arr.length-n)+' ignoré(s)'+(createdAsm.length?' — assemblée(s) créée(s) : '+[...new Set(createdAsm)].join(', '):''),6000); go('members-list');
     }catch(err){ alert('Fichier invalide. Formats acceptés : JSON ou CSV avec une colonne nom.'); }
   };
   r.readAsText(f); input.value='';
 }
 
 /* ---------- Init ---------- */
-function init(){ setTimeout(function(){initRoles().catch(e=>{
-    console.warn('Initialisation des comptes',e);
-    document.body.classList.add('auth-locked');
-    const portal=$('authPortal');if(portal){portal.classList.add('show');showAuthHome();}
-    const err=$('apLoginError');if(err)err.textContent='Vérification du compte impossible. Vérifiez votre connexion Internet puis réessayez.';
-  });},400);
+function init(){ setTimeout(function(){try{initRoles();}catch(e){console.warn(e);}},400);
   loadDB();
   repairMemberAssemblies();
   loadDark();
@@ -4605,7 +4208,6 @@ function renderReports(){
   list.querySelectorAll('[data-view-rep]').forEach(b => b.onclick = () => openReportView(b.dataset.viewRep));
   list.querySelectorAll('[data-del-rep]').forEach(b => {
     b.onclick = () => {
-      if(!canEditModule('reports'))return alert('Lecture seule : suppression des comptes rendus non autorisée.');
       confirmAction('Supprimer ce compte rendu ?', () => {
         db.reports = db.reports.filter(x => x.id !== b.dataset.delRep);
         persist();
@@ -4792,7 +4394,7 @@ function renderPrayers(){
   if(!L.length){list.innerHTML='<div class="empty">Aucune réunion de prière enregistrée.</div>';return;}
   list.innerHTML=L.map(p=>{const checked=p.presentIds||[],inv=(p.invitesNoms||'').split('\n').filter(x=>x.trim()).length;return `<div class="list-item"><div class="top"><span>${esc(p.lieu||'Réunion de prière')} — ${fmtDate(p.date)}</span><span class="tag">${checked.length+inv} présents</span></div><div class="meta">${esc(asmName(p.asm)||'')} ${p.dirige?'· Dirigé par : '+esc(p.dirige):''}</div><div class="actions"><button class="btn ghost sm" data-view-pray="${p.id}">👁️ Voir</button><button class="btn danger sm" data-del-pray="${p.id}">🗑️</button></div></div>`;}).join('');
   list.querySelectorAll('[data-view-pray]').forEach(b=>b.onclick=()=>openPrayerView(b.dataset.viewPray));
-  list.querySelectorAll('[data-del-pray]').forEach(b=>b.onclick=()=>{if(!canEditModule('prayers'))return alert('Lecture seule : suppression des réunions non autorisée.');confirmAction('Supprimer cette réunion ?',()=>{db.prayers=db.prayers.filter(x=>x.id!==b.dataset.delPray);persist();renderPrayers();});});
+  list.querySelectorAll('[data-del-pray]').forEach(b=>b.onclick=()=>confirmAction('Supprimer cette réunion ?',()=>{db.prayers=db.prayers.filter(x=>x.id!==b.dataset.delPray);persist();renderPrayers();}));
 }
 
 function openPrayerView(id){
@@ -4905,7 +4507,7 @@ function initJeuneModule(root){
   let JDB = { assemblee: "Zone spirituelle d'Attiékoi", jeunes: [], cur: '' };
   let curTab = 'jeune';
 
-  function jSave(){ try{const active=J();if(active)active.u=Date.now();}catch(e){} try { localStorage.setItem(KEY, JSON.stringify(JDB)); } catch(e){} try{ mirrorIDB(); }catch(e){} }
+  function jSave(){ try { localStorage.setItem(KEY, JSON.stringify(JDB)); } catch(e){} try{ mirrorIDB(); }catch(e){} }
   function jLoad(){
     try { const r = localStorage.getItem(KEY); if (r) JDB = Object.assign(JDB, JSON.parse(r)); } catch(e){}
     if (!JDB.cur && JDB.jeunes.length) JDB.cur = JDB.jeunes[0].id;
@@ -5390,13 +4992,13 @@ function openDonorSheet(cfg){
    +'<input type="search" id="dnSearch" placeholder="🔍 Rechercher un frère…" autocomplete="off">'
    +'<label class="check-row"><input type="checkbox" id="dnAll"><span>Afficher toutes les assemblées</span></label>'
    +'<div class="dn-head"><span>Frère / sœur</span>'+cfg.cols.map(c=>'<span>'+esc(c.l)+'</span>').join('')+'</div>'
-   +'<div class="dn-list" id="dnMemberList">'+mem.map(m=>'<div class="dn-row" data-asm="'+esc(m.asm)+'" data-name="'+esc(memberName(m.id).toLowerCase())+'"><span class="nm">'+esc(memberName(m.id))+'</span>'+cfg.cols.map(c=>'<input type="number" inputmode="numeric" min="0" placeholder="0" data-dn="'+esc(m.id)+'" data-k="'+c.k+'" value="'+((vals[m.id]&&vals[m.id][c.k])||'')+'">').join('')+'</div>').join('')+'</div>'
+   +'<div class="dn-list" id="dnList">'+mem.map(m=>'<div class="dn-row" data-asm="'+esc(m.asm)+'" data-name="'+esc(memberName(m.id).toLowerCase())+'"><span class="nm">'+esc(memberName(m.id))+'</span>'+cfg.cols.map(c=>'<input type="number" inputmode="numeric" min="0" placeholder="0" data-dn="'+esc(m.id)+'" data-k="'+c.k+'" value="'+((vals[m.id]&&vals[m.id][c.k])||'')+'">').join('')+'</div>').join('')+'</div>'
    +'<div class="dn-total" id="dnTotal"></div><div class="actions"><button class="btn" id="dnOk">Valider</button><button class="btn ghost" id="dnCancel">Annuler</button></div></div>');
   dnFilter(); dnTotals();
 }
 function dnFilter(){
   const q=($$('dnSearch')||{value:''}).value.trim().toLowerCase(), all=$$('dnAll')&&$$('dnAll').checked, asm=window.__dn&&window.__dn.cfg.asm;
-  document.querySelectorAll('#dnMemberList .dn-row').forEach(function(r){ var okA=all||!asm||r.dataset.asm===asm, okQ=!q||r.dataset.name.indexOf(q)>=0; r.style.display=(okA&&okQ)?'':'none'; });
+  document.querySelectorAll('#dnList .dn-row').forEach(function(r){ var okA=all||!asm||r.dataset.asm===asm, okQ=!q||r.dataset.name.indexOf(q)>=0; r.style.display=(okA&&okQ)?'':'none'; });
 }
 function dnTotals(){
   const d=window.__dn; if(!d||!$$('dnTotal')) return; const t={}; d.cfg.cols.forEach(function(c){t[c.k]=0;});
@@ -5566,7 +5168,6 @@ document.addEventListener('click',function(e){
   const t=e.target.closest&&e.target.closest('#bmSeg button,#btnSaveBm,#btnCancelBm,#btnPrintBapteme,[data-bm-edit],[data-bm-del]'); if(!t)return;
   if(t.dataset.bmk){window.__bmKind=t.dataset.bmk;bmResetForm();renderBapteme();return;}
   if(t.id==='btnSaveBm')return saveBapteme();
-  if(t.dataset.bmDel&&!canEditModule('bapteme')){e.stopImmediatePropagation();e.preventDefault();return alert('Lecture seule : suppression des fiches de baptême non autorisée.');}
   if(t.id==='btnCancelBm'){bmResetForm();return;}
   if(t.id==='btnPrintBapteme'){
     const tbl=$$('bmPrintTable'); if(!tbl||!tbl.innerHTML)return;
