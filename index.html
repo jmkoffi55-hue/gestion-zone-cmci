@@ -4892,7 +4892,7 @@ function initJeuneModule(root){
   let JDB = { assemblee: "Zone spirituelle d'Attiékoi", jeunes: [], cur: '' };
   let curTab = 'jeune';
 
-  function jSave(){ try { localStorage.setItem(KEY, JSON.stringify(JDB)); } catch(e){} try{ mirrorIDB(); }catch(e){} }
+  function jSave(){ try{const active=J();if(active)active.u=Date.now();}catch(e){} try { localStorage.setItem(KEY, JSON.stringify(JDB)); } catch(e){} try{ mirrorIDB(); }catch(e){} }
   function jLoad(){
     try { const r = localStorage.getItem(KEY); if (r) JDB = Object.assign(JDB, JSON.parse(r)); } catch(e){}
     if (!JDB.cur && JDB.jeunes.length) JDB.cur = JDB.jeunes[0].id;
