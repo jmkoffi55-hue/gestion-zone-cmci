@@ -1,112 +1,14 @@
-SUIVI DE ZONE CMCI — DOSSIER DE PERFECTIONNEMENT GLOBAL
+SUIVI DE ZONE CMCI – PACK DE PREPARATION
 
-Branche de travail : perfectionnement-global-2026-12
-Dépôt : jmkoffi55-hue/gestion-zone-cmci
+Contenu : index.html (V17 adaptée), manifest.webmanifest, sw.js, icônes SVG.
 
-CONTENU
-- index.html : application web complète.
-- manifest.webmanifest : paramètres d'installation PWA.
-- sw.js : cache et fonctionnement hors connexion de l'interface.
-- icons/ : icônes de l'application.
-- supabase-membres-perimetre-lecture.sql : migration préparatoire pour autoriser la lecture des données de leur assemblée aux membres approuvés.
+IMPORTANT :
+- Le fichier V17 original n’a pas été modifié.
+- Le client utilise uniquement la clé publique Supabase publishable. Aucune clé secrète/service_role n’est incluse.
+- L’application conserve les données locales dans le navigateur et tente de synchroniser les enregistrements avec Supabase.
+- La synchronisation complète doit être validée avec un compte de test et des tests de création/modification/suppression avant diffusion à tous les utilisateurs.
+- La copie locale existante est sauvegardée dans localStorage sous la clé suivi_zone_migration_backup_v17 avant le remplacement par les données centrales.
+- La suppression distante des enregistrements supprimés localement n’est pas encore automatisée dans cette version.
+- La disponibilité hors ligne concerne l’interface et les données déjà chargées ; une première connexion internet est requise pour s’authentifier et charger la base.
 
-DONNÉES ET STOCKAGE
-- Les données locales sont conservées dans le navigateur (localStorage et IndexedDB).
-- L'application peut importer plusieurs formats issus des versions précédentes et contrôle les doublons et les références entre enregistrements.
-- La synchronisation centrale utilise la clé publique Supabase (publishable/anon), jamais une clé service_role.
-- Les règles RLS Supabase restent indispensables : les contrôles d'interface ne remplacent jamais la sécurité côté serveur.
-
-AUTHENTIFICATION
-- Le parcours existant par téléphone/e-mail et mot de passe est encore présent dans cette version.
-- La connexion Google et Facebook n'est pas encore activée. Elle exige l'activation des fournisseurs et la configuration OAuth dans Supabase, ainsi qu'un parcours d'inscription qui rattache les nouveaux comptes à une assemblée avant validation.
-- Les inscriptions des membres sont soumises à validation.
-
-MIGRATION SQL
-- Le fichier supabase-membres-perimetre-lecture.sql est préparatoire et n'a pas été exécuté sur le projet Supabase.
-- Vérifier les politiques RLS et le schéma effectif avant toute exécution.
-- Ne pas exécuter ce script sur une base de production sans revue préalable.
-
-PUBLICATION
-- Cette branche est une branche de développement et n'est pas la branche GitHub Pages de production.
-- La branche main et la base Supabase n'ont pas été modifiées par ce travail.
-- La publication finale doit intervenir après les essais fonctionnels des rôles, des inscriptions, de la synchronisation et des imports.
-
-TESTS DÉJÀ EFFECTUÉS SUR LE CODE
-- Analyse syntaxique du script JavaScript embarqué.
-- Test synthétique du rapprochement hiérarchique des sous-centres, secteurs et assemblées portant des noms identiques.
-- Vérification statique des contrôles de rôle et des garde-fous de synchronisation.
-
-LIMITES DES TESTS
-- Aucun test réel de connexion Supabase, d'écriture distante, de politique RLS ou d'OAuth n'a été effectué dans cette session.
-- La compatibilité hors connexion doit être vérifiée sur un appareil après publication d'une version de test.
-
-
-Compléments du contrôle d'accès (7 décembre 2026)
-- Les fonctions de suppression des dons, secteurs et assemblées sont soumises aux mêmes droits que leur module.
-- Le changement du nom de la zone est réservé aux responsables habilités à modifier la structure.
-- L'accueil des comptes membre est isolé : il n'affiche plus les statistiques financières et les indicateurs globaux de la zone.
-- Ces protections côté interface complètent les règles RLS Supabase ; elles ne les remplacent pas.
-
-Contrôle complémentaire des actions sensibles (7 décembre 2026)
-- Les suppressions directes dans les listes (membres, disciples, activités, finances, collectes spéciales, comptes rendus, dîmes/offrandes, âmes, réunions de prière et baptêmes) vérifient le droit du module avant modification locale.
-- L'enregistrement des présences dominicales des âmes est réservé aux profils autorisés à modifier le suivi des âmes.
-- Le raccourci vers le tableau de bord détaillé n'est pas proposé dans l'accueil des membres.
-- Une matrice synthétique de 28 vérifications des droits par rôle/poste a été exécutée ; aucun écart dans les cas testés. Cette vérification ne remplace pas les essais réels avec Supabase/RLS.
-
-
-Contrôle complémentaire du rapprochement hiérarchique (7 décembre 2026)
-- Lors de la synchronisation, un secteur dont le sous-centre distant n'est pas identifié reste non rattaché ; il n'est plus affecté automatiquement au premier sous-centre.
-- Le rapprochement des secteurs et assemblées exige désormais la correspondance du parent hiérarchique lorsque celui-ci est renseigné localement.
-- Un test synthétique avec des secteurs et assemblées portant des noms identiques dans deux sous-centres a validé les 5 cas vérifiés, y compris le refus de rattacher un secteur orphelin.
-- Ce test est simulé : il ne remplace pas une vérification avec les données réelles de Supabase.
-
-
-Synchronisation des collectes spéciales (7 décembre 2026)
-- Les collectes spéciales sont désormais incluses dans la liste des données synchronisées avec la table Supabase `special_collections`.
-- L'assemblée, la date, le titre et le montant sont envoyés dans les colonnes dédiées ; la fiche complète (donateurs, autres montants et note) reste conservée dans le payload.
-- Le droit d'écriture suit le poste Finances. La synchronisation réelle avec Supabase reste à vérifier sur l'environnement connecté.
-
-
-Contrôle d'accès par poste et analyses (7 décembre 2026)
-- Les onglets visibles sont maintenant limités au poste du responsable : poste 1 (rencontres, structure et inscriptions autorisées), poste 2 (finances et dons), poste 3 (membres, âmes, baptême et rencontres), poste 4 (enfants et membres).
-- Les analyses sont filtrées par poste ; l'administrateur conserve toutes les vues, dont la vue générale et les finances.
-- Une matrice synthétique de 32 vérifications de visibilité (administrateur, membre et postes 1 à 4) a réussi 32/32.
-- Il s'agit de contrôles d'interface ; les politiques RLS Supabase restent indispensables pour garantir les mêmes périmètres côté serveur.
-
-
-Protection des indicateurs financiers du tableau de bord (7 décembre 2026)
-- Le tableau de bord détaillé reste accessible aux responsables autorisés, mais les soldes globaux et les soldes par assemblée sont réservés à l'administrateur et au poste Finances N°2.
-- Les autres postes conservent les indicateurs d'effectifs et d'activités correspondant à leur mission.
-
-
-Synchronisation des campagnes de jeûne (perfectionnement décembre 2026)
-- Le module de jeûne conserve son interface et son stockage local `jeune_ahoue_v1`.
-- Avant synchronisation, ses campagnes sont intégrées à `db.fastingCampaigns`; les campagnes distantes reçues sont ensuite réinjectées dans le stockage du module.
-- Les campagnes actives sont horodatées lors de l'enregistrement afin de comparer les modifications locales et distantes.
-- Les droits d'écriture des campagnes de jeûne suivent le périmètre du module de prière (poste 1), avec administration complète pour l'administrateur.
-- Cette liaison est validée par analyse syntaxique JavaScript; elle n'a pas encore été testée sur une base Supabase réelle.
-
-- Rapprochement complémentaire des campagnes de jeûne : dédoublonnage par identifiant ou par titre + date de début + type; récupération d'un identifiant manquant; fusion des participants sans écraser les inscriptions déjà présentes. Trois essais synthétiques supplémentaires réussis (3/3).
-- Validation d'intégrité des imports testée séparément sur cinq cas (5/5); ces essais ne remplacent pas un test complet dans un navigateur ni une synchronisation réelle Supabase.
-
-
-Renforcement des autorisations (audit du 7 décembre 2026)
-- Les fonctions de permission normalisent le numéro de poste afin de traiter correctement les valeurs numériques ou textuelles renvoyées par les profils.
-- Les profils non dirigeants ne peuvent plus hériter des droits d'écriture ou de consultation financière réservés aux dirigeants, même si un numéro de poste leur est attribué par erreur.
-- La validation des activités vérifie désormais explicitement le droit d'écriture du module Activités.
-- Matrice synthétique de permissions : 10/10 cas réussis (administrateur, dirigeants postes 1 à 4, profils membres avec poste erroné).
-- Syntaxe JavaScript contrôlée après modification : aucune erreur. Ces vérifications frontend ne remplacent pas les politiques RLS Supabase.
-
-
-Contrôle complémentaire de l'interface (7 décembre 2026)
-- Correction d'un identifiant HTML dupliqué pour la liste de zones des visiteurs : les formulaires de compte rendu et d'activité utilisent maintenant une seule liste de suggestions partagée.
-- Correction d'un identifiant HTML dupliqué dans les listes de dons : la liste de dons enregistrés et la liste de membres du formulaire de collecte ont maintenant des identifiants distincts, avec filtre associé corrigé.
-- Analyse syntaxique JavaScript relancée après les deux corrections : aucune erreur.
-- La construction GitHub Pages de la branche de développement a réussi lors de l'exécution 47842162856. L'URL de prévisualisation isolée n'a pas encore été confirmée ; ne pas confondre ce résultat de construction avec une validation fonctionnelle ou une autorisation de publication en production.
-
-
-Verrouillage des comptes non validés (7 décembre 2026)
-- Un contrôle commun profileCanAct() refuse toute action de modification pour les profils en attente (pending) ou refusés (rejected).
-- Ce contrôle est appliqué aux droits d'écriture des modules, aux dons, à la validation des inscriptions et au module Enfants.
-- Matrice de tests synthétiques : 16/16 cas réussis, couvrant administrateurs, dirigeants, membres, profils en attente/refusés et anciens profils sans champ status.
-- Analyse syntaxique JavaScript : aucune erreur. La sécurité effective des données reste à imposer par les politiques RLS Supabase.
+Déploiement GitHub Pages : téléverser le contenu de ce dossier à la racine du dépôt gestion-zone-cmci.
