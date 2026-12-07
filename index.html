@@ -2747,7 +2747,14 @@ function renderHome(){
   $$('homeZoneName').textContent = db.zone || "Zone spirituelle d'Attiékoi";
   $$('tbTitle').textContent = '✝ Suivi de Zone';
   updateZoneBrand();
-  $$('tbSub').textContent = (db.zone || "Zone spirituelle d'Attiékoi") + ' · ' + db.members.length + ' membres';
+  const memberView=roleCode()==='member';
+  $('tbSub').textContent = memberView ? 'Espace personnel' : (db.zone || "Zone spirituelle d'Attiékoi") + ' · ' + db.members.length + ' membres';
+  if(memberView){
+    const p=currentProfile();
+    $('homeKp').innerHTML = '<div><b>'+esc(p?.name||'Membre')+'</b><span>Bienvenue</span></div><div><b>CMCI</b><span>Espace membre</span></div>';
+    $('homeBilan').innerHTML = '<div class="empty">Bienvenue dans votre espace membre. Les statistiques globales, les effectifs et les données financières de la zone ne sont pas affichés dans cet espace.</div>';
+    return;
+  }
 
   const cu = [...db.reports].sort((a,b) => (a.date||'').localeCompare(b.date||''));
   const L = cu.slice(-8);
