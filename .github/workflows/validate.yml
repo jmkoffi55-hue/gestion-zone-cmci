@@ -1,0 +1,49 @@
+name: Validation de l'application
+
+on:
+  push:
+    branches:
+      - perfectionnement-global-2026-12-sauvegarde
+  pull_request:
+    branches:
+      - main
+      - perfectionnement-global-2026-12-sauvegarde
+
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Vérifier les scripts JavaScript et la PWA
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          assert.ok(scripts.length > 0, 'Aucun script trouvé dans index.html');
+          scripts.forEach((match, i) => {
+            try { new Function(match[1]); }
+            catch (error) { throw new Error(`Script ${i + 1} invalide : ${error.message}`); }
+          });
+
+          const sw = fs.readFileSync('sw.js', 'utf8');
+          new Function(sw);
+
+          const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
+          assert.ok(manifest.name && manifest.short_name, 'Nom PWA manquant');
+          assert.ok(manifest.start_url && manifest.display, 'Configuration PWA incomplète');
+          for (const icon of manifest.icons ?? []) {
+            assert.ok(fs.existsSync(icon.src), `Icône introuvable : ${icon.src}`);
+          }
+          assert.match(html, /manifest\\.webmanifest/, 'Manifest non référencé');
+          assert.match(html, /serviceWorker\\.register/, 'Service worker non enregistré');
+
+          console.log(`OK : ${scripts.length} scripts, service worker, manifest et icônes vérifiés.`);
+          NODE
