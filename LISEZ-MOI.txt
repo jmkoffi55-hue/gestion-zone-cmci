@@ -157,3 +157,8 @@ Nettoyage des données hors périmètre après connexion (7 décembre 2026)
 - Le magasin local des campagnes de jeûne est également retiré lorsque le compte n'a pas le droit de lire ces campagnes.
 - Les données du compte précédent restent sauvegardées dans son espace local nominatif avant changement de compte ; le compte suivant restaure son propre espace ou démarre avec une base vide.
 - Tests synthétiques du nettoyage : membre, finances N°2 et administrateur vérifiés ; seules les rubriques autorisées restent dans le jeu de données actif.
+
+Durcissement du contrôle RLS (7 décembre 2026)
+- La migration SQL de périmètre public.in_scope() exige maintenant un profil approuvé avant d'accorder l'accès, y compris pour les rôles administrateur et dirigeant.
+- Les profils en attente ou refusés sont donc exclus du périmètre de lecture au niveau de la fonction proposée.
+- Migration uniquement préparée dans le dépôt : elle n'a pas été exécutée sur Supabase. Les politiques RLS réellement actives doivent être vérifiées avant toute application.
