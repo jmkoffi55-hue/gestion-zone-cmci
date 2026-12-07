@@ -4128,18 +4128,26 @@ function applyImport(){
     if(state.importDuplicateDecisions[i]==='merge' && c.incoming.id && c.existing.id)
       idMaps[c.category]?.set(String(c.incoming.id),String(c.existing.id));
   });
-  const remap=(category,row)=>{
-    const copy={...row};
-    const refs={loc:{subzone:'subzones'},asm:{loc:'loc'},members:{asm:'asm'},souls:{asm:'asm',destAsm:'asm'},acts:{asm:'asm'},fin:{asm:'asm'},dimes:{asm:'asm'},specialCollections:{asm:'asm'}};
-    Object.entries(refs[category]||{}).forEach(([field,target])=>{
-      const mapped=idMaps[target].get(String(copy[field]||''));
-      if(mapped) copy[field]=mapped;
+  const remapReferences=value=>{
+    if(Array.isArray(value)) return value.map(remapReferences);
+    if(!value || typeof value!=='object') return value;
+    const copy={};
+    Object.entries(value).forEach(([key,raw])=>{
+      let target=null;
+      if(key==='subzone') target='subzones';
+      else if(key==='loc') target='loc';
+      else if(key==='asm'||key==='destAsm') target='asm';
+      else if(key==='memberId'||key==='member_id') target='members';
+      if(target && raw!==null && raw!==undefined){
+        const mapped=idMaps[target].get(String(raw));
+        copy[key]=mapped||raw;
+      }else if(key==='memberIds'||key==='presentIds'){
+        copy[key]=Array.isArray(raw)?raw.map(id=>idMaps.members.get(String(id))||id):raw;
+      }else copy[key]=remapReferences(raw);
     });
-    if(category==='souls'){
-      ['memberId','member_id'].forEach(field=>{const mapped=idMaps.members.get(String(copy[field]||''));if(mapped)copy[field]=mapped;});
-    }
     return copy;
   };
+  const remap=(category,row)=>remapReferences(row);
   db.prayerHours=db.prayerHours||[];db.baptemes=db.baptemes||[];
   let N=0,K=0,D=0,S=0;
   const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes'];
