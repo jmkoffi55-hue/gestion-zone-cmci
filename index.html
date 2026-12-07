@@ -1763,8 +1763,18 @@ async function cloudPullStructure(c){
   (mm.data||[]).forEach(r=>{const p=r.payload||{};if(r.sub_center_id&&p.subzone)subL.set(r.sub_center_id,p.subzone);if(r.sector_id&&p.loc)secL.set(r.sector_id,p.loc);if(r.assembly_id&&p.asm)asmL.set(r.assembly_id,p.asm);});
   const lid=(m,id)=>m.get(id)||('r_'+String(id).slice(0,8));
   (sc.data||[]).forEach(r=>{if(!db.subzones.some(x=>nm(x.n)===nm(r.name)))db.subzones.push({id:lid(subL,r.id),n:r.name});});
-  (se.data||[]).forEach(r=>{if(db.loc.some(x=>nm(x.n)===nm(r.name)))return;const sub=(sc.data||[]).find(x=>x.id===r.sub_center_id),sz=sub&&db.subzones.find(x=>nm(x.n)===nm(sub.name));db.loc.push({id:lid(secL,r.id),n:r.name,subzone:sz?sz.id:(db.subzones[0]||{}).id});});
-  (as.data||[]).forEach(r=>{if(db.asm.some(x=>nm(x.n)===nm(r.name)))return;const sec=(se.data||[]).find(x=>x.id===r.sector_id),lc=sec&&db.loc.find(x=>nm(x.n)===nm(sec.name));db.asm.push({id:lid(asmL,r.id),n:r.name,loc:lc?lc.id:''});});
+  (se.data||[]).forEach(r=>{
+    const sub=(sc.data||[]).find(x=>x.id===r.sub_center_id),sz=sub&&db.subzones.find(x=>nm(x.n)===nm(sub.name));
+    const parentId=sz?sz.id:(db.subzones[0]||{}).id;
+    if(db.loc.some(x=>nm(x.n)===nm(r.name)&&String(x.subzone||'')===String(parentId||'')))return;
+    db.loc.push({id:lid(secL,r.id),n:r.name,subzone:parentId||''});
+  });
+  (as.data||[]).forEach(r=>{
+    const sec=(se.data||[]).find(x=>x.id===r.sector_id),lc=sec&&db.loc.find(x=>nm(x.n)===nm(sec.name));
+    const parentId=lc?lc.id:'';
+    if(db.asm.some(x=>nm(x.n)===nm(r.name)&&String(x.loc||'')===String(parentId)))return;
+    db.asm.push({id:lid(asmL,r.id),n:r.name,loc:parentId});
+  });
 }
 /* ---------- Inscriptions libres avec validation (v20) ---------- */
 function canValidate(){const p=currentProfile();return !!p&&(p.role==='admin'||p.post===1);}
