@@ -1666,7 +1666,7 @@ function cloudEntityRows(key,arr,maps){
   const zone=CLOUD_CONFIG.zoneId, now=new Date().toISOString();
   const base=(x)=>({legacy_id:String(x.id),zone_id:zone,payload:(key==='reports'?(({dons,...rest})=>rest)(x):x),created_at:now,updated_at:now});
   if(key==='members')return arr.map(x=>({...base(x),sub_center_id:maps.sub.get(x.subzone)||null,sector_id:maps.sector.get(x.loc)||null,assembly_id:maps.asm.get(x.asm)||null,full_name:[x.nom,x.pre].filter(Boolean).join(' ').trim()||'Sans nom',phone:x.tel||null}));
-  if(key==='souls')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,destination_assembly_id:maps.asm.get(x.destinationAssembly||x.destination_assembly_id)||null,full_name:x.name||x.nom||x.full_name||null,phone:x.phone||x.tel||null,stage:x.stage||null,stage_date:cloudDate(x.stage_date||x.date)||null}));
+  if(key==='souls')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,destination_assembly_id:maps.asm.get(x.destAsm||x.destinationAssembly||x.destination_assembly_id)||null,full_name:x.name||x.nom||x.full_name||null,phone:x.phone||x.tel||null,stage:x.stage||null,stage_date:cloudDate(x.stage_date||x.date)||null}));
   if(key==='acts')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,activity_date:cloudDate(x.date),activity_type:x.type||x.cat||'Autre'}));
   if(key==='reports')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,report_date:cloudDate(x.date)}));
   if(key==='specialCollections')return arr.map(x=>({...base(x),assembly_id:maps.asm.get(x.asm)||null,collection_date:cloudDate(x.date),title:x.title||'Collecte spéciale',amount:Number(x.amount||0)}));
