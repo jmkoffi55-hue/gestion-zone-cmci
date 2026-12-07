@@ -88,3 +88,11 @@ Synchronisation des campagnes de jeûne (perfectionnement décembre 2026)
 
 - Rapprochement complémentaire des campagnes de jeûne : dédoublonnage par identifiant ou par titre + date de début + type; récupération d'un identifiant manquant; fusion des participants sans écraser les inscriptions déjà présentes. Trois essais synthétiques supplémentaires réussis (3/3).
 - Validation d'intégrité des imports testée séparément sur cinq cas (5/5); ces essais ne remplacent pas un test complet dans un navigateur ni une synchronisation réelle Supabase.
+
+
+Renforcement des autorisations (audit du 7 décembre 2026)
+- Les fonctions de permission normalisent le numéro de poste afin de traiter correctement les valeurs numériques ou textuelles renvoyées par les profils.
+- Les profils non dirigeants ne peuvent plus hériter des droits d'écriture ou de consultation financière réservés aux dirigeants, même si un numéro de poste leur est attribué par erreur.
+- La validation des activités vérifie désormais explicitement le droit d'écriture du module Activités.
+- Matrice synthétique de permissions : 10/10 cas réussis (administrateur, dirigeants postes 1 à 4, profils membres avec poste erroné).
+- Syntaxe JavaScript contrôlée après modification : aucune erreur. Ces vérifications frontend ne remplacent pas les politiques RLS Supabase.
