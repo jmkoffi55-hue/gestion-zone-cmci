@@ -4073,10 +4073,53 @@ function saveAsm(id){
   if(id){const x=db.asm.find(a=>a.id===id);if(!x)return alert('Assemblée introuvable.');Object.assign(x,data);}else db.asm.push(Object.assign({id:uid()},data));
   persist();closeSheet();renderStructure();
 }
+function validateImportPayload(j){
+  const errors=[];
+  const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes'];
+  const labels={subzones:'sous-centre',loc:'secteur',asm:'assemblée',members:'membre',souls:'suivi des âmes',acts:'activité',fin:'opération financière',dimes:'dîme',specialCollections:'collecte spéciale',reports:'compte rendu',prayers:'réunion de prière',prayerHours:'temps de prière',baptemes:'baptême'};
+  const ids={};
+  categories.forEach(c=>{
+    ids[c]=new Set((db[c]||[]).map(x=>String(x.id||'')).filter(Boolean));
+    (Array.isArray(j[c])?j[c]:[]).forEach(x=>{if(x&&x.id)ids[c].add(String(x.id));});
+  });
+  // Un même identifiant ne doit jamais désigner deux lignes du fichier importé.
+  categories.forEach(c=>{
+    const seen=new Set();
+    (Array.isArray(j[c])?j[c]:[]).forEach((x,i)=>{
+      if(!x||typeof x!=='object') return;
+      if(x.id && seen.has(String(x.id))) errors.push('Identifiant répété dans '+labels[c]+' (ligne '+(i+1)+').');
+      if(x.id) seen.add(String(x.id));
+    });
+  });
+  const relations=[
+    ['loc','subzone','subzones','secteur sans sous-centre correspondant'],
+    ['asm','loc','loc','assemblée sans secteur correspondant'],
+    ['members','asm','asm','membre rattaché à une assemblée inconnue'],
+    ['souls','asm','asm','suivi d’âme rattaché à une assemblée inconnue'],
+    ['souls','destAsm','asm','assemblée de destination inconnue'],
+    ['acts','asm','asm','activité rattachée à une assemblée inconnue'],
+    ['fin','asm','asm','opération financière rattachée à une assemblée inconnue'],
+    ['dimes','asm','asm','dîme rattachée à une assemblée inconnue'],
+    ['specialCollections','asm','asm','collecte spéciale rattachée à une assemblée inconnue']
+  ];
+  relations.forEach(([category,field,target,message])=>{
+    (Array.isArray(j[category])?j[category]:[]).forEach((x,i)=>{
+      const value=x&&x[field];
+      if(value && !ids[target].has(String(value))) errors.push(message+' (enregistrement '+(i+1)+').');
+    });
+  });
+  return [...new Set(errors)];
+}
 function applyImport(){
-  const ow = $$('owConf') && $$('owConf').checked;
+  const ow = $('owConf') && $('owConf').checked;
   const j = state.importData;
   if(!j || typeof j!=='object') return alert('Aucune importation à valider.');
+  const unresolved=state.importDuplicateCases.filter((c,i)=>(state.importDuplicateDecisions[i]||'pending')==='pending').length;
+  if(unresolved) return alert('Importation bloquée : '+unresolved+' doublon(s) doivent être examinés. Choisissez « rapprocher » ou « conserver les deux » pour chaque cas.');
+  const integrityErrors=validateImportPayload(j);
+  if(integrityErrors.length) return alert('Importation bloquée : incohérences de rattachement détectées.\\n\\n'+integrityErrors.slice(0,12).map(x=>'• '+x).join('\\n')+(integrityErrors.length>12?'\\n… et '+(integrityErrors.length-12)+' autre(s).':''));
+  const unsupportedMerge=state.importDuplicateCases.some((c,i)=>state.importDuplicateDecisions[i]==='merge' && c.category!=='members');
+  if(unsupportedMerge) return alert('Rapprochement structurel non disponible dans cette étape. Pour éviter de casser les rattachements, choisissez « conserver les deux » ou annulez l’importation pour examiner la structure.');
   db.prayerHours=db.prayerHours||[];db.baptemes=db.baptemes||[];
   let N=0,K=0,D=0,S=0;
   const categories=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes'];
