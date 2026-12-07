@@ -85,3 +85,6 @@ Synchronisation des campagnes de jeûne (perfectionnement décembre 2026)
 - Les campagnes actives sont horodatées lors de l'enregistrement afin de comparer les modifications locales et distantes.
 - Les droits d'écriture des campagnes de jeûne suivent le périmètre du module de prière (poste 1), avec administration complète pour l'administrateur.
 - Cette liaison est validée par analyse syntaxique JavaScript; elle n'a pas encore été testée sur une base Supabase réelle.
+
+- Rapprochement complémentaire des campagnes de jeûne : dédoublonnage par identifiant ou par titre + date de début + type; récupération d'un identifiant manquant; fusion des participants sans écraser les inscriptions déjà présentes. Trois essais synthétiques supplémentaires réussis (3/3).
+- Validation d'intégrité des imports testée séparément sur cinq cas (5/5); ces essais ne remplacent pas un test complet dans un navigateur ni une synchronisation réelle Supabase.
