@@ -1450,7 +1450,7 @@ body.auth-locked #toolbar,body.auth-locked #tabsWrap,body.auth-locked #main{disp
         <div id="adminPasswordWrap"><label for="adminPassword">Mot de passe</label><input id="adminPassword" type="password" autocomplete="off" placeholder="Saisir le mot de passe"></div>
         <button class="btn" id="btnAdminUnlock" style="margin-top:10px">Accéder à l’importation</button>
       </div>
-      <div id="adminImportArea" hidden><p class="tag" id="adminAccessTag">Accès autorisé</p><input type="file" accept=".json,application/json" id="importFile"><div id="importPreview" style="margin-top:12px;"></div><div class="row" id="zoneReportDates" style="margin-top:12px"><div><label>Rapport du (facultatif)</label><input type="date" id="zoneReportStart"></div><div><label>Au (facultatif)</label><input type="date" id="zoneReportEnd"></div></div><div class="actions" style="margin-top:12px"><button class="btn" id="btnZoneReport">Générer le rapport de zone</button><button class="btn ghost" id="btnAdminLock">Verrouiller</button></div></div>
+      <div id="adminImportArea" hidden><p class="tag" id="adminAccessTag">Accès autorisé</p><p class="text-small text-muted">Formats acceptés : transfert V17 (JSON), sauvegarde complète V17 et sauvegarde autonome du module Jeûne. Les données sont rapprochées sans remplacer toute la base.</p><input type="file" accept=".json,application/json" id="importFile"><div id="importPreview" style="margin-top:12px;"></div><div class="row" id="zoneReportDates" style="margin-top:12px"><div><label>Rapport du (facultatif)</label><input type="date" id="zoneReportStart"></div><div><label>Au (facultatif)</label><input type="date" id="zoneReportEnd"></div></div><div class="actions" style="margin-top:12px"><button class="btn" id="btnZoneReport">Générer le rapport de zone</button><button class="btn ghost" id="btnAdminLock">Verrouiller</button></div></div>
     </div>
 
     <div class="card">
@@ -4024,6 +4024,10 @@ function bindMainEvents(){
         const raw = JSON.parse(r.result);
         let j=raw;
         // Accepter aussi la sauvegarde complète produite par l’ancienne V17, sans remplacer la base actuelle.
+        if(raw && Array.isArray(raw.jeunes) && raw.app!=='suivi-zone' && raw.app!=='suivi-zone-bak'){
+          j={app:'suivi-zone',schema:4,jeune:raw};
+          ['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'].forEach(k=>j[k]=[]);
+        }
         if(raw && raw.app==='suivi-zone-bak' && raw.db && typeof raw.db==='object' && !Array.isArray(raw.db)){
           const old=raw.db;
           const cats=['subzones','loc','asm','members','souls','acts','fin','dimes','offerRubrics','specialCollections','reports','prayers','prayerHours','baptemes','gifts','giftTotals'];
