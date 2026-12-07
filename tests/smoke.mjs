@@ -62,6 +62,10 @@ try {
   await page.locator('#apHome').waitFor({ state: 'visible', timeout: 10000 });
   assert.match(await page.locator('h1').first().innerText(), /SUIVI DE ZONE CMCI/i);
 
+  assert.equal(await page.locator('#apBtnGoogle').count(), 1, 'Bouton Google absent');
+  assert.equal(await page.locator('#apBtnFacebook').count(), 1, 'Bouton Facebook absent');
+  assert.equal(await page.locator('#apOAuth').isHidden(), true, 'Écran OAuth visible à tort');
+
   await page.getByRole('button', { name: /Se connecter/ }).first().click();
   await page.locator('#apLogin').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#apLoginId').count(), 1);

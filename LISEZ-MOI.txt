@@ -197,3 +197,11 @@ Synchronisation du suivi des âmes (7 décembre 2026)
 - Le champ local `destAsm` utilisé par le formulaire de suivi des âmes est maintenant pris en compte lors de la préparation de la colonne Supabase `destination_assembly_id`.
 - Les variantes `destinationAssembly` et `destination_assembly_id` restent également reconnues pour les anciennes données.
 - Contrôle syntaxique effectué après correction ; le transfert réel reste à tester avec Supabase.
+
+
+Connexion Google et Facebook — côté application (7 décembre 2026)
+- Boutons « Continuer avec Google » et « Continuer avec Facebook » ajoutés sur l'accueil du portail (signInWithOAuth, retour sur la même adresse).
+- Au retour, si le compte OAuth n'a pas de profil CMCI, un écran « Finaliser mon inscription » demande l'assemblée, puis appelle la fonction SQL complete_oauth_profile : profil créé uniquement en membre « pending ». Aucun droit élevé n'est attribuable par ce parcours.
+- Fichier supabase-oauth-profil-en-attente.sql : fonction préparée, NON exécutée. À relire avec les déclencheurs réels sur auth.users avant exécution.
+- Reste à faire hors code : activer Google et Facebook dans Supabase > Authentication > Providers, configurer Google Cloud Console / Meta for Developers, ajouter l'URL de l'application dans les URL de redirection autorisées. Tests réels non réalisés.
+- Cache PWA incrémenté (v3).

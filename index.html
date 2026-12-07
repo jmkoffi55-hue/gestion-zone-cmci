@@ -677,6 +677,7 @@ body.dark #prayerViewContent *{color:#111}
 #authPortal.show{display:flex}#authPortal .ap-card{width:min(100%,470px);background:#fff;color:#17243a;border-radius:22px;padding:26px 22px;box-shadow:0 18px 60px #0005;text-align:center}
 #authPortal .ap-logo{font-size:42px;margin-bottom:6px}#authPortal h1{font-size:25px;margin:4px 0;color:#102b52}#authPortal .ap-sub{color:#58677c;margin:0 0 22px;font-size:14px}
 #authPortal .ap-btn{width:100%;min-height:58px;border:0;border-radius:13px;font-size:18px;font-weight:700;margin:7px 0;cursor:pointer;background:#123b70;color:#fff}
+#authPortal .ap-or{display:flex;align-items:center;gap:10px;margin:10px 0;color:#667;font-size:14px}#authPortal .ap-or:before,#authPortal .ap-or:after{content:"";flex:1;border-top:1px solid #cfd6e2}#authPortal .ap-btn.ap-oauth{background:#fff;color:#17365d;border:1px solid #b9c4d6;min-height:52px;font-size:17px}#authPortal .ap-btn.ap-oauth:disabled{opacity:.6}
 #authPortal .ap-btn.alt{background:#f1e4bd;color:#17365d;border:1px solid #d5b45c}#authPortal .ap-form{text-align:left;margin-top:14px}#authPortal label{display:block;font-weight:700;margin:12px 0 5px;color:#263b58}
 #authPortal input,#authPortal select{width:100%;min-height:48px;border:1px solid #cbd4df;border-radius:9px;padding:10px;font-size:16px;background:#fff;color:#17243a}
 #authPortal .ap-back{background:transparent;color:#17365d;border:0;padding:12px;font-size:15px;width:100%;cursor:pointer}#authPortal .ap-note{font-size:12px;color:#66758a;line-height:1.5;margin-top:15px}
@@ -687,9 +688,10 @@ body.auth-locked #toolbar,body.auth-locked #tabsWrap,body.auth-locked #main{disp
 <div id="authPortal" aria-live="polite">
  <div class="ap-card">
   <div class="ap-logo">✝</div><h1>SUIVI DE ZONE CMCI</h1><p class="ap-sub">Zone Spirituelle d’Attiékoi · Espace communautaire</p>
-  <div id="apHome"><h2>Bienvenue</h2><p>Choisissez comment accéder à votre espace.</p><button class="ap-btn" onclick="showAuthLogin()">🔐 Se connecter</button><button class="ap-btn alt" onclick="showAuthRegister()">➕ Créer un compte</button><p class="ap-note">Votre compte sera activé après validation par un responsable. Aucun SMS ne sera envoyé.</p></div>
+  <div id="apHome"><h2>Bienvenue</h2><p>Choisissez comment accéder à votre espace.</p><button class="ap-btn" onclick="showAuthLogin()">🔐 Se connecter</button><button class="ap-btn alt" onclick="showAuthRegister()">➕ Créer un compte</button><div class="ap-or"><span>ou</span></div><button class="ap-btn ap-oauth" id="apBtnGoogle" onclick="portalOAuth('google')">Continuer avec Google</button><button class="ap-btn ap-oauth" id="apBtnFacebook" onclick="portalOAuth('facebook')">Continuer avec Facebook</button><p class="ap-error" id="apOAuthError"></p><p class="ap-note">Votre compte sera activé après validation par un responsable. Aucun SMS ne sera envoyé.</p></div>
   <div id="apLogin" class="ap-form" hidden><h2>Se connecter</h2><label for="apLoginId">Numéro de téléphone ou e-mail</label><input id="apLoginId" autocomplete="username" placeholder="Ex. 07 00 00 00 00 ou e-mail"><label for="apLoginPass">Code secret</label><input id="apLoginPass" type="password" autocomplete="current-password" placeholder="Votre mot de passe"><label class="ap-show-secret"><input type="checkbox" onchange="toggleSecretVisibility('apLoginPass',this.checked)"> Afficher le code secret</label><p class="ap-error" id="apLoginError"></p><button class="ap-btn" onclick="portalLogin()">Se connecter</button><button class="ap-back" onclick="showAuthHome()">← Retour</button></div>
   <div id="apRegister" class="ap-form" hidden><h2>Créer mon compte</h2><label for="apRegName">Nom et prénoms</label><input id="apRegName" autocomplete="name" placeholder="Votre nom complet"><label for="apRegPhone">Numéro de téléphone</label><input id="apRegPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07 00 00 00 00"><label for="apRegPass">Choisir un code secret (6 caractères minimum)</label><input id="apRegPass" type="password" autocomplete="new-password"><label class="ap-show-secret"><input type="checkbox" onchange="toggleSecretVisibility('apRegPass',this.checked)"> Afficher le code secret</label><label for="apRegAsm">Mon assemblée</label><select id="apRegAsm"><option value="">Chargement des assemblées…</option></select><label for="apRegBirth">Date de naissance (facultatif)</label><input id="apRegBirth" type="date"><label for="apRegDisciple">Nom de mon faiseur de disciples (facultatif)</label><input id="apRegDisciple" placeholder="Nom du responsable qui m'accompagne"><p class="ap-error" id="apRegError"></p><button class="ap-btn" onclick="portalRegister()">Envoyer ma demande</button><button class="ap-back" onclick="showAuthHome()">← Retour</button></div>
+  <div id="apOAuth" class="ap-form" hidden><h2>Finaliser mon inscription</h2><p>Votre compte est reconnu. Choisissez votre assemblée : un responsable validera votre demande avant l’accès aux données.</p><label for="apOaName">Nom et prénoms</label><input id="apOaName" autocomplete="name"><label for="apOaAsm">Mon assemblée</label><select id="apOaAsm"><option value="">Chargement des assemblées…</option></select><label for="apOaBirth">Date de naissance (facultatif)</label><input id="apOaBirth" type="date"><label for="apOaDisciple">Nom de mon faiseur de disciples (facultatif)</label><input id="apOaDisciple"><p class="ap-error" id="apOaError"></p><button class="ap-btn" onclick="portalOAuthComplete()">Envoyer ma demande</button><button class="ap-back" onclick="portalOAuthCancel()">← Annuler et me déconnecter</button></div>
  </div>
 </div>
 
@@ -1832,6 +1834,7 @@ async function initRoles(){
   applySaveLocks();
   const {data:{session}}=await cloud().auth.getSession();
   if(!session){document.body.classList.add('auth-locked');$$('authPortal').classList.add('show');showAuthHome();const out=$$('btnLogoutMenu');if(out)out.hidden=true;return;}
+  try{if(await oauthNeedsCompletion(session)){await showOAuthCompletion(session);return;}}catch(e){console.warn('OAuth',e);}
   await loadProfile();const rc=roleCode();
   if(rc==='none'){await cloud().auth.signOut();alert('Votre compte n’a pas de profil actif. Contactez l’administrateur pour le rattacher à une assemblée.');document.body.classList.add('auth-locked');$$('authPortal').classList.add('show');showAuthHome();return;}
   document.body.classList.remove('auth-locked');$$('authPortal').classList.remove('show');const out=$$('btnLogoutMenu');if(out)out.hidden=false;
@@ -1889,10 +1892,11 @@ function portalPhoneCredentials(v,password){
   return {phone,password};
 }
 function toggleSecretVisibility(id,visible){const field=$$(id);if(field)field.type=visible?'text':'password';}
-function showAuthHome(){['apHome','apLogin','apRegister'].forEach(id=>{$$(id).hidden=id!=='apHome';});}
-function showAuthLogin(){['apHome','apLogin','apRegister'].forEach(id=>{$$(id).hidden=id!=='apLogin';});}
+const AP_VIEWS=['apHome','apLogin','apRegister','apOAuth'];
+function showAuthHome(){AP_VIEWS.forEach(id=>{$$(id).hidden=id!=='apHome';});}
+function showAuthLogin(){AP_VIEWS.forEach(id=>{$$(id).hidden=id!=='apLogin';});}
 async function showAuthRegister(){
-  ['apHome','apLogin','apRegister'].forEach(id=>{$$(id).hidden=id!=='apRegister';});
+  AP_VIEWS.forEach(id=>{$$(id).hidden=id!=='apRegister';});
   const sel=$$('apRegAsm');if(sel.dataset.loaded==='1')return;
   try{const {data,error}=await cloud().rpc('public_assemblies');if(error)throw error;sel.innerHTML='<option value="">Choisir mon assemblée</option>'+(data||[]).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
     const pre=new URLSearchParams(location.search).get('asm');if(pre)sel.value=pre;sel.dataset.loaded='1';
@@ -1922,6 +1926,55 @@ async function portalRegister(){
     showAuthHome();
   }catch(e){err.textContent=e.message||String(e);}
 }
+/* ---------- Connexion Google / Facebook : le profil est toujours créé « en attente » ---------- */
+const OAUTH_PROVIDERS=['google','facebook'];
+function oauthProviderOf(session){const u=session?.user||{};const prov=u.app_metadata?.provider||'';return OAUTH_PROVIDERS.includes(prov)?prov:'';}
+async function portalOAuth(provider){
+  const err=$$('apOAuthError');if(err)err.textContent='';
+  const btns=['apBtnGoogle','apBtnFacebook'].map(id=>$$(id));
+  try{
+    if(!OAUTH_PROVIDERS.includes(provider))throw new Error('Fournisseur de connexion non pris en charge.');
+    if(!navigator.onLine)throw new Error('Connexion Internet nécessaire pour utiliser Google ou Facebook.');
+    btns.forEach(b=>{if(b)b.disabled=true;});
+    const {error}=await cloud().auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname}});
+    if(error)throw error;
+  }catch(e){btns.forEach(b=>{if(b)b.disabled=false;});if(err)err.textContent=/provider is not enabled|Unsupported provider/i.test(e.message||'')?'Cette méthode de connexion n’est pas encore activée sur le serveur. Utilisez votre numéro ou e-mail.':(e.message||String(e));}
+}
+async function oauthProfileRow(session){
+  const {data,error}=await cloud().from('app_profiles').select('status,role,assembly_id,requested_assembly_id,full_name').eq('user_id',session.user.id).maybeSingle();
+  if(error)throw error;return data;
+}
+async function oauthNeedsCompletion(session){
+  if(!oauthProviderOf(session))return false;
+  const row=await oauthProfileRow(session);
+  if(!row)return true;
+  return row.status==='pending'&&!row.assembly_id&&!row.requested_assembly_id;
+}
+async function showOAuthCompletion(session){
+  document.body.classList.add('auth-locked');$$('authPortal').classList.add('show');
+  AP_VIEWS.forEach(id=>{$$(id).hidden=id!=='apOAuth';});
+  const u=session.user,meta=u.user_metadata||{};
+  if(!$$('apOaName').value)$$('apOaName').value=meta.full_name||meta.name||'';
+  const sel=$$('apOaAsm');if(sel.dataset.loaded==='1')return;
+  try{const {data,error}=await cloud().rpc('public_assemblies');if(error)throw error;
+    sel.innerHTML='<option value="">Choisir mon assemblée</option>'+(data||[]).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');sel.dataset.loaded='1';
+  }catch(e){sel.innerHTML='<option value="">Liste indisponible — réessayez</option>';$$('apOaError').textContent='Impossible de charger les assemblées : '+(e.message||e);}
+}
+async function portalOAuthComplete(){
+  const err=$$('apOaError');err.textContent='';
+  try{
+    const {data:{session}}=await cloud().auth.getSession();if(!session)throw new Error('Session expirée. Reconnectez-vous.');
+    const name=$$('apOaName').value.trim(),asm=$$('apOaAsm').value;
+    if(name.length<3)throw new Error('Saisissez votre nom et vos prénoms.');
+    if(!asm)throw new Error('Choisissez votre assemblée.');
+    const {error}=await cloud().rpc('complete_oauth_profile',{p_full_name:name,p_assembly_id:asm,p_birth_date:$$('apOaBirth').value||null,p_disciple_maker:$$('apOaDisciple').value.trim()});
+    if(error)throw error;
+    await cloud().auth.signOut();localStorage.removeItem('sz_profile');
+    alert('Votre demande a été envoyée. Vous pourrez accéder à l’application après validation par un responsable.');
+    showAuthHome();
+  }catch(e){err.textContent=/complete_oauth_profile/i.test(e.message||'')&&/not find|does not exist|schema cache/i.test(e.message||'')?'Le serveur n’est pas encore prêt pour cette inscription. Contactez l’administrateur.':(e.message||String(e));}
+}
+async function portalOAuthCancel(){try{await cloud().auth.signOut();}catch(e){}localStorage.removeItem('sz_profile');showAuthHome();}
 async function openRegister(){await showAuthRegister();$$('authPortal').classList.add('show');document.body.classList.add('auth-locked');}
 async function enterAuthenticatedApp(){
   await loadProfile();const rc=roleCode();
