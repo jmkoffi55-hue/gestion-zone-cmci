@@ -39,3 +39,10 @@ TESTS DÉJÀ EFFECTUÉS SUR LE CODE
 LIMITES DES TESTS
 - Aucun test réel de connexion Supabase, d'écriture distante, de politique RLS ou d'OAuth n'a été effectué dans cette session.
 - La compatibilité hors connexion doit être vérifiée sur un appareil après publication d'une version de test.
+
+
+Compléments du contrôle d'accès (7 décembre 2026)
+- Les fonctions de suppression des dons, secteurs et assemblées sont soumises aux mêmes droits que leur module.
+- Le changement du nom de la zone est réservé aux responsables habilités à modifier la structure.
+- L'accueil des comptes membre est isolé : il n'affiche plus les statistiques financières et les indicateurs globaux de la zone.
+- Ces protections côté interface complètent les règles RLS Supabase ; elles ne les remplacent pas.
