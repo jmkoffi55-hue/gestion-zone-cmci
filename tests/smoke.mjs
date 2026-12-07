@@ -41,19 +41,21 @@ try {
   await page.route('**/@supabase/supabase-js@2*', route => route.fulfill({
     status: 200,
     contentType: 'application/javascript',
-    body: \`window.supabase = {
-      createClient: function () {
-        return {
-          auth: {
-            onAuthStateChange: function () {},
-            getSession: async function () { return { data: { session: null }, error: null }; },
-            signOut: async function () { return { error: null }; }
-          },
-          rpc: async function () { return { data: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Assemblée de test' }], error: null }; },
-          from: function () { throw new Error('Appel de base de données inattendu dans le test de démarrage'); }
-        };
-      }
-    };\`
+    body: [
+      'window.supabase = {',
+      '  createClient: function () {',
+      '    return {',
+      '      auth: {',
+      '        onAuthStateChange: function () {},',
+      '        getSession: async function () { return { data: { session: null }, error: null }; },',
+      '        signOut: async function () { return { error: null }; }',
+      '      },',
+      '      rpc: async function () { return { data: [{ id: "00000000-0000-4000-8000-000000000001", name: "Assemblée de test" }], error: null }; },',
+      '      from: function () { throw new Error("Appel de base de données inattendu dans le test de démarrage"); }',
+      '    };',
+      '  }',
+      '};'
+    ].join('\n')
   }));
 
   await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
