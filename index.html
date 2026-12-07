@@ -1647,13 +1647,17 @@ async function cloudStructureMaps(client){
   const norm=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   (db.subzones||[]).forEach(x=>{const hit=(scR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name));if(hit)maps.sub.set(x.id,hit.id);});
   (db.loc||[]).forEach(x=>{
-    const parent=maps.sub.get(x.subzone)||null;
-    const hit=(seR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name)&&(!parent||y.sub_center_id===parent));
+    const hasParent=!!x.subzone,parent=maps.sub.get(x.subzone)||null;
+    // Si le sous-centre parent n'est pas identifié, ne jamais rattacher par le seul nom.
+    if(hasParent&&!parent)return;
+    const hit=(seR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name)&&(!hasParent||y.sub_center_id===parent));
     if(hit)maps.sector.set(x.id,hit.id);
   });
   (db.asm||[]).forEach(x=>{
-    const parentSector=maps.sector.get(x.loc)||null;
-    const hit=(asR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name)&&(!parentSector||y.sector_id===parentSector));
+    const hasParent=!!x.loc,parentSector=maps.sector.get(x.loc)||null;
+    // Même règle pour les assemblées : le secteur parent doit correspondre.
+    if(hasParent&&!parentSector)return;
+    const hit=(asR.data||[]).find(y=>norm(y.name)===norm(x.n||x.name)&&(!hasParent||y.sector_id===parentSector));
     if(hit)maps.asm.set(x.id,hit.id);
   });
   return maps;
